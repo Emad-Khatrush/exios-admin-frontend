@@ -1,32 +1,42 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { ClipboardCheck, ListOrdered } from 'lucide-react';
+import { ClipboardCheck, ListOrdered, ReceiptText } from 'lucide-react';
 import XTrackingPage from './XTrackingDashboard';
 import OrdersControl from './OrdersControl/OrdersControl';
+import PackageFeesBoard from './PackageFees/PackageFeesBoard';
+import { useStaffAccess } from '../../utils/useStaffAccess';
 
 import './OrdersControl/OrdersControl.scss';
 
-type HubTab = 'tracking' | 'control';
+type HubTab = 'tracking' | 'control' | 'fees';
 
 const STORAGE_KEY = 'xtracking.activeTab';
 
-const readTab = (): HubTab => {
+const readTab = (): HubTab | null => {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'control' ? 'control' : 'tracking';
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    return saved === 'control' || saved === 'fees' || saved === 'tracking' ? saved : null;
   } catch (error) {
-    return 'tracking';
+    return null;
   }
 };
 
-// Order control is admin only; the tracking dashboard is available to employees too.
+// The tabs of X-Tracking, each for whoever may see it: the tracking dashboard for staff who follow
+// orders (and staff nobody configured yet, as before), order control for admins, and the package
+// fees for admins and the staff the owner gives «متابعة رسوم الطرود» (package_fees, 2026-11-28).
 const XTrackingHub = () => {
   const isAdmin = useSelector((state: any) => !!state.session?.account?.roles?.isAdmin);
-  const [tab, setTab] = useState<HubTab>(readTab);
-
-  if (!isAdmin) return <XTrackingPage />;
+  const staff = useStaffAccess();
+  const tabs: HubTab[] = [
+    ...(isAdmin || !staff.configured || staff.can('tracking') ? ['tracking' as HubTab] : []),
+    ...(isAdmin ? ['control' as HubTab] : []),
+    ...(staff.can('package_fees') ? ['fees' as HubTab] : []),
+  ];
+  const [chosen, setChosen] = useState<HubTab | null>(readTab);
+  const tab: HubTab = chosen && tabs.includes(chosen) ? chosen : tabs[0] || 'tracking';
 
   const select = (value: HubTab) => {
-    setTab(value);
+    setChosen(value);
     try {
       window.localStorage.setItem(STORAGE_KEY, value);
     } catch (error) {
@@ -34,20 +44,33 @@ const XTrackingHub = () => {
     }
   };
 
+  const page = tab === 'control' ? <OrdersControl /> : tab === 'fees' ? <PackageFeesBoard /> : <XTrackingPage />;
+  if (tabs.length <= 1) return page;
+
   return (
     <div>
       <div className="xt-hub-tabs" role="tablist" aria-label="X-Tracking">
-        <button type="button" role="tab" aria-selected={tab === 'tracking'} onClick={() => select('tracking')}>
-          <ListOrdered size={16} strokeWidth={2} />
-          X-Tracking
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'control'} onClick={() => select('control')}>
-          <ClipboardCheck size={16} strokeWidth={2} />
-          مراقبة الطلبيات
-        </button>
+        {tabs.includes('tracking') && (
+          <button type="button" role="tab" aria-selected={tab === 'tracking'} onClick={() => select('tracking')}>
+            <ListOrdered size={16} strokeWidth={2} />
+            X-Tracking
+          </button>
+        )}
+        {tabs.includes('control') && (
+          <button type="button" role="tab" aria-selected={tab === 'control'} onClick={() => select('control')}>
+            <ClipboardCheck size={16} strokeWidth={2} />
+            مراقبة الطلبيات
+          </button>
+        )}
+        {tabs.includes('fees') && (
+          <button type="button" role="tab" aria-selected={tab === 'fees'} onClick={() => select('fees')}>
+            <ReceiptText size={16} strokeWidth={2} />
+            رسوم الطرود
+          </button>
+        )}
       </div>
 
-      {tab === 'tracking' ? <XTrackingPage /> : <OrdersControl />}
+      {page}
     </div>
   );
 };

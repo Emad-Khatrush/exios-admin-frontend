@@ -1,5 +1,5 @@
-import { ReactNode, useRef } from 'react';
-import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, InputAdornment, MenuItem, Switch, TextField } from '@mui/material';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, InputAdornment, MenuItem, Switch, TextField } from '@mui/material';
 import LocalizationProvider from '@mui/lab/LocalizationProvider';
 import AdapterDateFns from '@mui/lab/AdapterDateFns';
 import DatePicker from '@mui/lab/DatePicker';
@@ -63,6 +63,9 @@ type Props = {
   customerId?: string
   // Moves the order to the customer who reported the tracking number as a waiting package
   onUseCustomer?: (customerId: string) => void
+  // A delivered package: its transport and customs fees are still added or changed, saved on
+  // their own at once (owner 2026-11-28); resolves with a message to show, rejects with the error
+  onSaveFees?: (packageId: string, fees: { domesticFee: DomesticFee, customsFee: DomesticFee }) => Promise<string | void>
 }
 
 const UNITS: [string, string][] = [['KG', 'KG'], ['CBM', 'CBM']];
@@ -82,12 +85,35 @@ const Group = ({ title, children }: { title: string, children: ReactNode }) => (
 );
 
 // Everything about one package of the order: what it is, what it weighs and costs, where it is
-const PackageDialog = ({ value, onChange, onClose, handleChange, specialPrices, disabled: formDisabled, onUploadFiles, onDeleteFile, orderId, customerId, onUseCustomer }: Props) => {
+const PackageDialog = ({ value, onChange, onClose, handleChange, specialPrices, disabled: formDisabled, onUploadFiles, onDeleteFile, orderId, customerId, onUseCustomer, onSaveFees }: Props) => {
   const filesRef = useRef();
   const { volumetricFactor } = usePackageSettings();
   const disabled = formDisabled || !!value.received;
   const measuresLocked = disabled;
   const savedDetailsLocked = disabled;
+  // Delivered: only the fees stay open, saved by their own button (not with the invoice)
+  const feesOnTheirOwn = !!value.received && !!value._id && !!onSaveFees;
+  const feesDisabled = feesOnTheirOwn ? false : disabled;
+  const [feeSaving, setFeeSaving] = useState(false);
+  const [feeMessage, setFeeMessage] = useState<{ ok: boolean, text: string } | null>(null);
+  useEffect(() => { setFeeMessage(null); }, [value._id, value.open]);
+  const setFee = (patch: Partial<PackageDraft>) => {
+    if (!feesOnTheirOwn) return set(patch);
+    setFeeMessage(null);
+    onChange({ ...value, ...patch });
+  };
+  const saveFees = async () => {
+    if (!onSaveFees || !value._id || feeSaving) return;
+    setFeeSaving(true);
+    try {
+      const text = await onSaveFees(value._id, { domesticFee: value.domesticFee || {}, customsFee: value.customsFee || {} });
+      setFeeMessage({ ok: true, text: text || 'حُفظت الرسوم' });
+    } catch (error: any) {
+      setFeeMessage({ ok: false, text: error?.message || 'تعذر حفظ الرسوم' });
+    } finally {
+      setFeeSaving(false);
+    }
+  };
 
   // Shows the changes here and reports each one to the page under the package's row
   const set = (patch: Partial<PackageDraft>) => {
@@ -216,9 +242,9 @@ const PackageDialog = ({ value, onChange, onClose, handleChange, specialPrices, 
 
         <Group title="Transport to another office (optional)">
           <div className="of-grid of-grid--3">
-            <TextField label="Transport fee" type="number" inputProps={NUMBER_INPUT} onWheel={blurOnWheel} value={fee.amount ?? ''} onChange={(event) => set({ domesticFee: { currency: fee.currency || 'LYD', amount: event.target.value } })} disabled={disabled}
+            <TextField label="Transport fee" type="number" inputProps={NUMBER_INPUT} onWheel={blurOnWheel} value={fee.amount ?? ''} onChange={(event) => setFee({ domesticFee: { currency: fee.currency || 'LYD', amount: event.target.value } })} disabled={feesDisabled || feeSaving}
               helperText="Charged on this package beside its shipping, when the office sends it on" />
-            <TextField select label="Currency" value={fee.currency || 'LYD'} onChange={(event) => set({ domesticFee: { amount: fee.amount, currency: event.target.value } })} disabled={disabled}>
+            <TextField select label="Currency" value={fee.currency || 'LYD'} onChange={(event) => setFee({ domesticFee: { amount: fee.amount, currency: event.target.value } })} disabled={feesDisabled || feeSaving}>
               <MenuItem value="LYD">LYD</MenuItem>
               <MenuItem value="USD">USD</MenuItem>
             </TextField>
@@ -227,14 +253,22 @@ const PackageDialog = ({ value, onChange, onClose, handleChange, specialPrices, 
 
         <Group title="Customs clearance sold to the customer (optional)">
           <div className="of-grid of-grid--3">
-            <TextField label="Customs clearance price" type="number" inputProps={NUMBER_INPUT} onWheel={blurOnWheel} value={customs.amount ?? ''} onChange={(event) => set({ customsFee: { currency: customs.currency || 'LYD', amount: event.target.value } })} disabled={disabled}
+            <TextField label="Customs clearance price" type="number" inputProps={NUMBER_INPUT} onWheel={blurOnWheel} value={customs.amount ?? ''} onChange={(event) => setFee({ customsFee: { currency: customs.currency || 'LYD', amount: event.target.value } })} disabled={feesDisabled || feeSaving}
               helperText="What the customer pays for the clearance, beside the shipping. The agent's invoice is entered in accounting (supplier bill, line kind: customs)" />
-            <TextField select label="Currency" value={customs.currency || 'LYD'} onChange={(event) => set({ customsFee: { amount: customs.amount, currency: event.target.value } })} disabled={disabled}>
+            <TextField select label="Currency" value={customs.currency || 'LYD'} onChange={(event) => setFee({ customsFee: { amount: customs.amount, currency: event.target.value } })} disabled={feesDisabled || feeSaving}>
               <MenuItem value="LYD">LYD</MenuItem>
               <MenuItem value="USD">USD</MenuItem>
             </TextField>
           </div>
         </Group>
+
+        {feesOnTheirOwn && (
+          <div className="of-group" dir="rtl">
+            <p className="of-empty">الطرد مُسلَّم: الرسوم وحدها تُعدَّل وتُحفظ بهذا الزر مباشرة. غير المدفوع منها يبقى على العميل ويُدفع من تبويب Payments، وإذا خُفِّض رسم مدفوع يرجع الزائد لمحفظته.</p>
+            <Button variant="contained" type="button" onClick={saveFees} disabled={feeSaving}>{feeSaving ? 'جارٍ الحفظ…' : 'حفظ الرسوم'}</Button>
+            {feeMessage && <Alert className="mt-2" severity={feeMessage.ok ? 'success' : 'error'}>{feeMessage.text}</Alert>}
+          </div>
+        )}
 
         <Group title="Files">
           {disabled ? <FilesPreviewers previewFiles={value.images || []} files={value.images || []} /> : value._id && onUploadFiles ? (

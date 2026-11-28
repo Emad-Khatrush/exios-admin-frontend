@@ -4,6 +4,7 @@ import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextF
 import { EVENT_LABELS, OFFICE_LABELS, acc, errorText } from './accountingApi';
 import { useAccountingAccess } from './useAccountingAccess';
 import { CancelDialog } from './shared';
+import DocumentReceipts from './DocumentReceipts';
 import { AccountRef, Badge, DataTable, Ltr, Money, Open, PageHeader, Panel, Sub } from './ui';
 
 // Internal references with no page of their own
@@ -86,6 +87,14 @@ const EntryDetail = () => {
       )}
       {(entry.notes || []).map((note: string) => <Alert key={note} severity="warning" className="mb-2">{note}</Alert>)}
       {(entry.fallbacks || []).length > 0 && <Alert severity="warning" className="mb-2">افتراضات استُخدمت: {entry.fallbacks.join(' · ')}</Alert>}
+
+      {/* A supplier payment's receipts, seen and added here too (owner 2026-11-29) */}
+      {source?.receipts && (
+        <Panel title="إيصالات الدفعة" subtitle="اضغط على الصورة لعرضها">
+          <DocumentReceipts key={`${source.receipts.id}:${source.receipts.canAdd}:${source.receipts.files.length}`} model={source.receipts.model} id={source.receipts.id}
+            files={source.receipts.files} canAdd={source.receipts.canAdd} />
+        </Panel>
+      )}
 
       <Panel flush title="البيان" subtitle={entry.description}>
         <DataTable

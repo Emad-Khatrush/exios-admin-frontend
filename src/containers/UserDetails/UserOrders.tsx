@@ -20,7 +20,6 @@ import {
   Alert,
   AvatarGroup,
   Avatar,
-  InputAdornment,
 } from '@mui/material';
 import { Boxes, ChevronDown, CircleCheck, MapPin, Package as PackageIcon, PackageOpen, Plane, TriangleAlert, Wallet } from 'lucide-react';
 import FileViewer from '../../components/FileViewer/FileViewer';
@@ -28,6 +27,7 @@ import FlightPdfButton from '../Inventory/FlightPdfButton';
 import { convertGoogleStorageUrl } from '../../utils/methods';
 import { usePackageSettings } from '../../utils/usePackageSettings';
 import { useStaffAccess } from '../../utils/useStaffAccess';
+import { isEarlierDay, operationMoment, todayDay } from '../../utils/operationDay';
 import PaymentPoints, { pointsOf, remainingAfter, usePointsQuote } from '../Loyalty/PaymentPoints';
 
 // Paying up to this many USD short of (or over) the total is accepted to absorb rounding.
@@ -48,11 +48,20 @@ type SelectedPackage = {
   feeAmount?: number;
   feeCurrency?: string;
   feeLydAmounts?: number[];
+  // The fees set in dollars, inside cost (taken out when the fees are left for later)
+  feeUsd?: number;
+  // Each fee, to list it in the dialog (not sent)
+  fees?: { label: string, amount: number, currency: string }[];
   // What loyalty points already paid on the shipping (cost is what is left)
   pointsUsd?: number;
 };
 
 type PaymentInput = { amountUSD: string; amountLYD: string };
+
+// The delivery dialog, one decision at a time: the fees (only when there are some), the shipping,
+// then a last look at what leaves each wallet
+type StepName = 'fees' | 'shipping' | 'review';
+const STEP_LABELS: Record<StepName, string> = { fees: 'الرسوم', shipping: 'دفع الشحن', review: 'المراجعة' };
 
 const emptyPayment: PaymentInput = { amountUSD: '', amountLYD: '' };
 
@@ -101,6 +110,10 @@ const toSelectedPackage = (pkg: any, orderId: string): SelectedPackage => ({
   feeAmount: lydFeesOf(pkg),
   feeCurrency: lydFeesOf(pkg) > 0 ? 'LYD' : undefined,
   feeLydAmounts: feesOf(pkg).filter(fee => fee.currency === 'LYD').map(fee => Number(fee.amount)),
+  feeUsd: feesOf(pkg).filter((fee) => fee.currency === 'USD').reduce((sum, fee) => sum + Number(fee.amount), 0),
+  fees: [['domesticFee', 'نقل داخلي'], ['customsFee', 'تخليص جمركي']]
+    .filter(([field]) => Number(pkg?.deliveredPackages?.[field]?.amount) > 0)
+    .map(([field, label]) => ({ label, amount: Number(pkg.deliveredPackages[field].amount), currency: pkg.deliveredPackages[field].currency === 'USD' ? 'USD' : 'LYD' })),
   pointsUsd: pointsUsdOf(pkg) || undefined,
 });
 
@@ -132,11 +145,25 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
   const isAdminOrAccountant = useSelector((state: any) => !!(state.session.account?.roles?.isAdmin || state.session.account?.roles?.isAccountant));
   const staff = useStaffAccess();
   const canCredit = staff.configured ? staff.can('delivery_on_credit') : isAdminOrAccountant;
+  // The delivery's day: today, or an earlier day an admin picks (the deduction is dated with it)
+  const isAdmin = useSelector((state: any) => !!state.session.account?.roles?.isAdmin);
+  const [deliveryDay, setDeliveryDay] = useState(todayDay);
+  const deliveredAt = isEarlierDay(deliveryDay) ? { deliveredAt: operationMoment(deliveryDay) } : {};
   const [previewImages, setPreviewImages] = useState<any>();
   // Fees in dinars (transport, customs clearance): paid from the dinar wallet on their own, or converted to dollars
-  const [feeMode, setFeeMode] = useState<'separate' | 'usd'>('separate');
-  const effectiveFeeMode = allowPartial ? 'usd' : feeMode;
+  // The fees of the selected packages (transport, customs; owner 2026-11-28): paid now from the dinar
+  // wallet as they are, now from the dollar wallet at the rate the staff types, or left for later
+  // (the package goes with its shipping only and the fees stay owed on the order)
+  const [feeChoice, setFeeChoice] = useState<'lyd' | 'usd' | 'later'>('lyd');
   const { rate: todayRate } = usePackageSettings();
+  const [feeRateInput, setFeeRateInput] = useState('');
+  const feeRate = Number(feeRateInput) > 0 ? Number(feeRateInput) : Number(todayRate) || 0;
+  // A credit delivery pays the dinar fees in dollars only
+  const choice = allowPartial && feeChoice === 'lyd' ? 'usd' : feeChoice;
+  const payFees = choice !== 'later';
+  const effectiveFeeMode = choice === 'usd' ? 'usd' : 'separate';
+  // The steps of the dialog: the fees (when there are any), the shipping, then a last look
+  const [step, setStep] = useState(0);
   // Paying with points at delivery: the server allows the loyalty, delivery or payments permission;
   // staff nobody has configured yet keep what their role gives them (this page is staff only)
   const staffAccess = useStaffAccess();
@@ -280,6 +307,8 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
     isFlightSelected(group) ? removePackages(selectable) : addPackages(selectable);
   };
 
+  const selectedHaveFees = selectedPackages.some((pkg) => (pkg.feeUsd || 0) > 0 || (pkg.feeAmount || 0) > 0);
+
   const totals = useMemo(() => {
     let totalKG = 0;
     let totalCBM = 0;
@@ -289,14 +318,22 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
     selectedPackages.forEach(pkg => {
       if (pkg.measureUnit === 'KG') totalKG += pkg.weight;
       if (pkg.measureUnit === 'CBM') totalCBM += pkg.weight;
-      totalFees += pkg.cost;
-      if (pkg.feeCurrency === 'LYD' && pkg.feeAmount) feesLYD += pkg.feeAmount;
+      totalFees += payFees ? pkg.cost : pkg.cost - (pkg.feeUsd || 0);
+      if (payFees && pkg.feeCurrency === 'LYD' && pkg.feeAmount) feesLYD += pkg.feeAmount;
     });
     // Converted at today's rate when paid in dollars; otherwise taken from the dinar wallet as is
-    if (effectiveFeeMode === 'usd' && feesLYD && todayRate) totalFees += selectedPackages.reduce((sum, pkg) => sum + (pkg.feeLydAmounts || []).reduce((fees, amount) => fees + round2(amount / todayRate), 0), 0);
+    // At the rate typed (the settings' rate until one is typed), as the server converts them
+    const feesLydInUsd = feeRate > 0 ? selectedPackages.reduce((sum, pkg) => sum + (pkg.feeLydAmounts || []).reduce((fees, amount) => fees + round2(amount / feeRate), 0), 0) : 0;
+    if (effectiveFeeMode === 'usd' && feesLYD) totalFees += feesLydInUsd;
+    const feesUsd = selectedPackages.reduce((sum, pkg) => sum + (pkg.feeUsd || 0), 0);
+    const allLyd = selectedPackages.reduce((sum, pkg) => sum + (pkg.feeAmount || 0), 0);
 
-    return { totalKG, totalCBM, totalFees: Number(totalFees.toFixed(2)), feesLYD: Number(feesLYD.toFixed(2)), separateLYD: effectiveFeeMode === 'separate' ? Number(feesLYD.toFixed(2)) : 0 };
-  }, [selectedPackages, effectiveFeeMode, todayRate]);
+    return {
+      totalKG, totalCBM, totalFees: Number(totalFees.toFixed(2)), feesLYD: Number(feesLYD.toFixed(2)), separateLYD: effectiveFeeMode === 'separate' ? Number(feesLYD.toFixed(2)) : 0,
+      // Every fee of the selection, whatever is chosen: the dinar ones, their dollar value at the rate, the dollar ones
+      allFeesLyd: Number(allLyd.toFixed(2)), allFeesLydInUsd: Number(feesLydInUsd.toFixed(2)), allFeesUsd: Number(feesUsd.toFixed(2)),
+    };
+  }, [selectedPackages, effectiveFeeMode, feeRate, payFees]);
 
   // ---- Loyalty points on the selected packages' shipping (at most 20%, never the fees) ----
   // A field of the payment (owner's decision): sent with the delivery, which takes both in one
@@ -321,29 +358,40 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
     const difference = round2(covered - dueTotal);
 
     const errors: string[] = [];
-    if (amountUSD < 0 || amountLYD < 0) errors.push('Amounts cannot be negative.');
-    if (amountUSD > walletUsd + 0.001) errors.push(`USD wallet only has $${formatMoney(walletUsd)}.`);
+    if (amountUSD < 0 || amountLYD < 0) errors.push('المبالغ لا تكون بالسالب.');
+    if (amountUSD > walletUsd + 0.001) errors.push(`محفظة الدولار فيها $${formatMoney(walletUsd)} فقط.`);
     if (amountLYD + totals.separateLYD > walletLyd + 0.001) errors.push(totals.separateLYD
       ? `محفظة الدينار فيها ${formatMoney(walletLyd)} LYD، والمطلوب منها ${formatMoney(amountLYD + totals.separateLYD)} LYD (رسوم ${formatMoney(totals.separateLYD)}${amountLYD ? ` + دفعة شحن ${formatMoney(amountLYD)}` : ''}). أودع الدينار الذي استلمته من العميل في محفظته أولًا، أو اختر تحويل الرسوم إلى الدولار.`
-      : `LYD wallet only has ${formatMoney(walletLyd)} LYD.`);
+      : `محفظة الدينار فيها ${formatMoney(walletLyd)} LYD فقط.`);
     // The dinar fees are taken on their own: typing them in the LYD field as well would charge them twice
     if (amountLYD > 0 && remainingUSD <= 0) errors.push(totals.separateLYD
       ? `رسوم الدينار (${formatMoney(totals.separateLYD)} LYD) تُخصم تلقائيًا من محفظة الدينار. امسح خانة الدينار؛ هي لدفع الشحن بالدينار فقط.`
-      : 'The USD amount already covers the total, remove the LYD amount.');
+      : 'مبلغ الدولار يغطي المطلوب كله؛ امسح مبلغ الدينار.');
     // Free shipping (offered with a purchase): packages that cost nothing are delivered with no payment
     // Separate LYD fees are collected automatically from that wallet, outside these inputs.
-    if (amountUSD === 0 && amountLYD === 0 && dueTotal > 0 && !allowPartial) errors.push('Enter a USD or LYD amount.');
+    if (amountUSD === 0 && amountLYD === 0 && dueTotal > 0 && !allowPartial) errors.push('اكتب المبلغ المدفوع بالدولار أو بالدينار، أو اضغط «الكل بالدولار».');
     if (pointsInput && !pointsQuote.quote) errors.push('جارٍ تحميل نقاط العميل…');
     if (allowPartial && amountLYD > 0 && (!Number.isFinite(rate) || rate <= 0)) errors.push('أدخل سعر صرف صحيحًا للدينار.');
     if (allowPartial && totals.feesLYD > 0 && !todayRate) errors.push('سجل سعر الدينار أولًا لتحويل رسوم الطرود.');
     if (allowPartial && difference > 0) errors.push('الدفعة أكبر من إجمالي الطرود المحددة.');
     if (!allowPartial && amountLYD === 0 && amountUSD > 0) {
-      if (difference < -PAYMENT_TOLERANCE_USD) errors.push(`Payment is $${formatMoney(-difference)} short of the total (max $${PAYMENT_TOLERANCE_USD}).`);
-      if (difference > PAYMENT_TOLERANCE_USD) errors.push(`Payment is $${formatMoney(difference)} more than the total (max $${PAYMENT_TOLERANCE_USD}).`);
+      if (difference < -PAYMENT_TOLERANCE_USD) errors.push(`المدفوع أقل من المطلوب بـ $${formatMoney(-difference)} (المسموح فرق $${PAYMENT_TOLERANCE_USD} فقط).`);
+      if (difference > PAYMENT_TOLERANCE_USD) errors.push(`المدفوع أكثر من المطلوب بـ $${formatMoney(difference)} (المسموح فرق $${PAYMENT_TOLERANCE_USD} فقط).`);
     }
 
     return { amountUSD, amountLYD, rate, remainingUSD, lydInUsd, covered, difference, errors };
   }, [payment, dueTotal, totals.feesLYD, totals.separateLYD, walletUsd, walletLyd, allowPartial, partialRate, todayRate, pointsInput, pointsQuote.quote]);
+
+  // The dialog's steps: the fees only when the selection has some
+  const steps: StepName[] = selectedHaveFees ? ['fees', 'shipping', 'review'] : ['shipping', 'review'];
+  const stepIndex = Math.min(step, steps.length - 1);
+  const currentStep = steps[stepIndex];
+  // What keeps the fees step from going on
+  const feeProblem = !selectedHaveFees || choice === 'later' ? ''
+    : choice === 'usd' && totals.allFeesLyd > 0 && !(feeRate > 0) ? 'اكتب سعر الصرف لتحويل رسوم الدينار.'
+    : choice === 'lyd' && walletLyd + 0.001 < totals.allFeesLyd ? `محفظة الدينار فيها ${formatMoney(walletLyd)} LYD والرسوم ${formatMoney(totals.allFeesLyd)} LYD. ادفعها بالدولار، أو اتركها لاحقًا، أو أودع الدينار أولًا.`
+    : '';
+  const canGoOn = currentStep === 'fees' ? !feeProblem : currentStep === 'shipping' ? paymentSummary.errors.length === 0 : true;
 
   const updatePayment = (field: keyof PaymentInput) => (event: any) => {
     const value = event.target.value;
@@ -384,6 +432,10 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
     setAllowPartial(false);
     setPartialRate('');
     setPointsInput('');
+    setDeliveryDay(todayDay());
+    setFeeChoice('lyd');
+    setFeeRateInput('');
+    setStep(0);
   };
 
   // An unfinished delivery of this customer (the page was closed or the connection cut)
@@ -475,9 +527,12 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
       try {
         setIsPending(true);
         started = (await api.post(`user/${customerId}/deliveries`, {
-          selectedPackages: selectedPackages.map(({ images, ...pkg }) => pkg),
+          selectedPackages: selectedPackages.map(({ images, fees, ...pkg }) => pkg),
           payment: { amountUSD: paymentSummary.amountUSD, amountLYD: paymentSummary.amountLYD, rate: paymentSummary.rate },
           feeMode: effectiveFeeMode,
+          ...deliveredAt,
+          payFees,
+          ...(effectiveFeeMode === 'usd' && totals.feesLYD > 0 && feeRate > 0 && { feeRate }),
           // Paid once at the start over every package, in the start's transaction
           ...(pointsUsed > 0 && { points: pointsUsed }),
         })).data;
@@ -509,7 +564,7 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
       setIsPending(true);
       const delivery = await api.post(`user/${customerId}/markAsDelivered`, {
         // Images are only needed for the preview, so don't send them
-        selectedPackages: selectedPackages.map(({ images, ...pkg }) => pkg),
+        selectedPackages: selectedPackages.map(({ images, fees, ...pkg }) => pkg),
         payment: {
           amountUSD: paymentSummary.amountUSD,
           amountLYD: paymentSummary.amountLYD,
@@ -518,6 +573,9 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
         totalCost: dueTotal,
         feeMode: effectiveFeeMode,
         allowPartial,
+        ...deliveredAt,
+        payFees,
+        ...(effectiveFeeMode === 'usd' && totals.feesLYD > 0 && feeRate > 0 && { feeRate }),
         ...(pointsUsed > 0 && { points: pointsUsed }),
       });
 
@@ -693,6 +751,12 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
                           {pkg.deliveredPackages?.boxesCount && (
                             <span><Boxes size={14} strokeWidth={2} /> {pkg.deliveredPackages.boxesCount} boxes</span>
                           )}
+                          {/* The fees on it, so they are not forgotten at delivery (owner 2026-11-28) */}
+                          {!pkg.status?.received && [['domesticFee', 'نقل داخلي'], ['customsFee', 'تخليص']]
+                            .filter(([field]) => Number(pkg.deliveredPackages?.[field]?.amount) > 0)
+                            .map(([field, label]) => (
+                              <span key={field} className="co-fee-tag" dir="rtl">{label} {formatMoney(Number(pkg.deliveredPackages[field].amount))} {pkg.deliveredPackages[field].currency === 'USD' ? '$' : 'LYD'}</span>
+                            ))}
                         </div>
                       </div>
 
@@ -741,146 +805,251 @@ const CustomerOrders = ({ customerId, balances, onDelivered }: any) => {
       )}
 
       <Dialog open={openDialog} onClose={() => { if (!isPending) closeDialog(); }} maxWidth="sm" fullWidth PaperProps={{ className: 'co-dialog' }}>
-        <DialogContent>
-          <div className="co-dialog-head">
-            <h2>Confirm delivery</h2>
-            <p>{selectedPackages.length} package{selectedPackages.length === 1 ? '' : 's'}, paid from the customer's wallet.</p>
-          </div>
-
-          {canCredit && <div className="co-credit-option" dir="rtl">
-            <div className="co-payment-modes" role="group" aria-label="طريقة السداد">
-              <button type="button" className={!allowPartial ? 'is-active' : ''} aria-pressed={!allowPartial} disabled={isPending} onClick={() => setAllowPartial(false)}>
-                <CircleCheck size={17} aria-hidden="true" /> دفع كامل
-              </button>
-              <button type="button" className={allowPartial ? 'is-active' : ''} aria-pressed={allowPartial} disabled={isPending} onClick={() => setAllowPartial(true)}>
-                <Wallet size={17} aria-hidden="true" /> دفع جزئي
-              </button>
-            </div>
-            {allowPartial && <p>أدخل المدفوع وحدد سعر الصرف عند الدفع بالدينار. يُحسب المتبقي مباشرة ويُسجل كدين على العميل.</p>}
-          </div>}
-
-          <div className="co-wallets">
+        <DialogContent dir="rtl">
+          <div className="co-dialog-head co-dialog-head--row">
             <div>
-              <span><Wallet size={14} strokeWidth={2} /> USD wallet</span>
-              <strong>${formatMoney(walletUsd)}</strong>
+              <h2>تسليم {selectedPackages.length === 1 ? 'طرد واحد' : `${selectedPackages.length} طرود`}</h2>
+              <p>الدفع من محفظة العميل.</p>
             </div>
-            <div>
-              <span><Wallet size={14} strokeWidth={2} /> LYD wallet</span>
-              <strong>{formatMoney(walletLyd)} LYD</strong>
-            </div>
-            <div className="is-due">
-              <span>Total due</span>
-              <strong>${formatMoney(totals.totalFees)}</strong>
-            </div>
-          </div>
-
-          {canUsePoints && (
-            <PaymentPoints
-              quote={pointsQuote.quote} balance={pointsQuote.balance} loading={pointsQuote.loading} failed={pointsQuote.failed}
-              value={pointsInput} onChange={changePoints} totalUsd={totals.totalFees} disabled={isPending}
-            />
-          )}
-
-          {totals.feesLYD > 0 && (
-            <div className="co-fee-box" style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, margin: '12px 0' }}>
-              <strong>Fees in LYD (transport, customs clearance): {formatMoney(totals.feesLYD)} LYD</strong>
-              {allowPartial ? <p dir="rtl">تُضاف الرسوم إلى الإجمالي بالدولار بسعر اليوم: {todayRate || '—'} دينار لكل دولار.</p> : <><div style={{ display: 'flex', gap: 16, marginTop: 6, flexWrap: 'wrap' }}>
-                <label><input type="radio" checked={feeMode === 'separate'} disabled={allowPartial} onChange={() => setFeeMode('separate')} /> Pay them in LYD from the LYD wallet (separately)</label>
-                <label><input type="radio" checked={feeMode === 'usd'} onChange={() => setFeeMode('usd')} disabled={!todayRate} /> Convert to USD at {todayRate || '-'} and add to the total</label>
-              </div>
-              {feeMode === 'separate' && <p dir="rtl" style={{ margin: '8px 0 0' }}>
-                <b>{formatMoney(totals.feesLYD)} LYD</b> تُخصم تلقائيًا من محفظة الدينار. <b>لا تكتبها في خانة الدينار بالأسفل.</b> الإجمالي ${formatMoney(dueTotal)} هو الشحن فقط: ادفعه بالدولار (أو بالدينار إن أراد العميل).
-                <br />سيُخصم: <b>${formatMoney(paymentSummary.amountUSD)}</b> من محفظة الدولار{paymentSummary.amountLYD > 0 && <> + <b>{formatMoney(paymentSummary.amountLYD)} LYD</b> للشحن</>} + <b>{formatMoney(totals.feesLYD)} LYD</b> رسوم من محفظة الدينار.
-              </p>}</>}
-            </div>
-          )}
-
-          <div className="co-payment-grid">
             <TextField
-              fullWidth
-              label="From USD wallet"
-              type="number"
-              inputProps={{ inputMode: 'decimal', step: 0.01, min: 0 }}
-              InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment> }}
-              value={payment.amountUSD}
-              onChange={updatePayment('amountUSD')}
-              onWheel={(event: any) => event.target.blur()}
-              helperText={<button type="button" className="co-link-btn" onClick={payFullInUsd}>Pay all in USD</button>}
-            />
-            <TextField
-              fullWidth
-              label="From LYD wallet"
-              type="number"
-              inputProps={{ inputMode: 'decimal', step: 0.01, min: 0 }}
-              InputProps={{ endAdornment: <InputAdornment position="end">LYD</InputAdornment> }}
-              value={payment.amountLYD}
-              onChange={updatePayment('amountLYD')}
-              onWheel={(event: any) => event.target.blur()}
-              helperText={allowPartial ? 'المبلغ المدفوع فعليًا من محفظة الدينار' : paymentSummary.amountUSD > 0 ? `Pays the $${formatMoney(Math.max(0, paymentSummary.remainingUSD))} left after USD` : 'Pays the whole total'}
-            />
-            <TextField
-              fullWidth
-              label={allowPartial ? 'سعر الصرف المتفق عليه' : 'Exchange rate'}
-              type="number"
-              value={allowPartial ? partialRate : paymentSummary.rate > 0 ? paymentSummary.rate : 0}
-              onChange={event => setPartialRate(event.target.value)}
-              disabled={!allowPartial}
-              required={allowPartial && paymentSummary.amountLYD > 0}
-              error={allowPartial && paymentSummary.amountLYD > 0 && !(Number.isFinite(paymentSummary.rate) && paymentSummary.rate > 0)}
-              inputProps={allowPartial ? { inputMode: 'decimal', min: 0.0001, step: 'any' } : undefined}
-              InputProps={{ endAdornment: <InputAdornment position="end">LYD / $</InputAdornment> }}
-              helperText={allowPartial ? 'أدخل عدد الدنانير مقابل دولار واحد؛ المدفوع بالدينار ÷ السعر = ما تم سداده بالدولار' : paymentSummary.rate > 0
-                ? `${formatMoney(paymentSummary.amountLYD)} LYD / $${formatMoney(paymentSummary.remainingUSD)}`
-                : 'Calculated from the LYD amount'}
+              className="co-delivery-day"
+              label="تاريخ التسليم"
+              type="date"
+              size="small"
+              value={deliveryDay}
+              onChange={(event) => event.target.value && setDeliveryDay(event.target.value)}
+              disabled={!isAdmin || isPending}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ max: todayDay(), dir: 'ltr' }}
+              helperText={!isAdmin ? 'يغيّره الأدمن فقط' : isEarlierDay(deliveryDay) ? 'كل شيء يُسجَّل بهذا التاريخ' : 'اليوم'}
             />
           </div>
 
-          <dl className="co-breakdown">
-            <div><dt>USD</dt><dd>${formatMoney(paymentSummary.amountUSD)}</dd></div>
-            <div>
-              <dt>LYD {paymentSummary.rate > 0 && <small>({formatMoney(paymentSummary.amountLYD)} LYD at {paymentSummary.rate})</small>}</dt>
-              <dd>${formatMoney(paymentSummary.lydInUsd)}</dd>
-            </div>
-            <div className="is-total">
-              <dt>Covered</dt>
-              <dd>${formatMoney(paymentSummary.covered)} of ${formatMoney(dueTotal)}</dd>
-            </div>
-            {allowPartial && <div className="co-remaining" dir="rtl" aria-live="polite"><dt>المتبقي على العميل</dt><dd dir="ltr">{paymentSummary.amountLYD > 0 && !(Number.isFinite(paymentSummary.rate) && paymentSummary.rate > 0) ? '—' : `$${formatMoney(Math.max(0, dueTotal - paymentSummary.covered))}`}</dd></div>}
-          </dl>
-
-          {paymentSummary.errors.length > 0 ? (
-            <ul className="co-errors" role="alert">
-              {paymentSummary.errors.map(error => (
-                <li key={error}><TriangleAlert size={16} strokeWidth={2} /> {error}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="co-ok"><CircleCheck size={16} strokeWidth={2} /> {allowPartial && paymentSummary.covered < dueTotal ? 'المتبقي سيُسجل كدين مرتبط بهذه الفاتورة والطرود.' : 'Payment covers the total.'}</p>
-          )}
-
-          <details className="co-selected-list">
-            <summary>Selected packages ({selectedPackages.length})</summary>
-            {selectedPackages.map(pkg => (
-              <div key={pkg.id} className="co-selected-item">
-                <div>
-                  <span className="co-tracking">{pkg.trackingNumber || 'No tracking number'}</span>
-                  <small>
-                    {pkg.weight} {pkg.measureUnit} x ${pkg.exiosPrice || 0}
-                    {pkg.boxesCount ? `, ${pkg.boxesCount} boxes` : ''}
-                    {pkg.locationPlace ? `, ${pkg.locationPlace}` : ''}
-                    {pkg.pointsUsd ? `, −$${formatMoney(pkg.pointsUsd)} بالنقاط` : ''}
-                  </small>
-                </div>
-                <strong>${formatMoney(pkg.cost)}</strong>
-              </div>
+          <ol className="co-steps" aria-label="خطوات التسليم">
+            {steps.map((name, index) => (
+              <li key={name} className={index === stepIndex ? 'is-current' : index < stepIndex ? 'is-done' : ''} aria-current={index === stepIndex ? 'step' : undefined}>
+                <button type="button" disabled={index >= stepIndex || isPending} onClick={() => setStep(index)}>
+                  <span className="co-steps__mark">{index < stepIndex ? <CircleCheck size={16} aria-hidden="true" /> : index + 1}</span>
+                  <span>{STEP_LABELS[name]}</span>
+                </button>
+              </li>
             ))}
-          </details>
+          </ol>
+
+          {currentStep === 'fees' && (
+            <section className="co-step" aria-label={STEP_LABELS.fees}>
+              <p className="co-step__lead">على الطرود المختارة رسوم غير الشحن. اختر متى وكيف تُدفع.</p>
+              <ul className="co-fee-list">
+                {selectedPackages.flatMap((pkg) => (pkg.fees || []).map((fee) => (
+                  <li key={`${pkg.id}-${fee.label}`}>
+                    <span>{fee.label} <bdi className="co-tracking">{pkg.trackingNumber || 'بدون رقم تتبع'}</bdi></span>
+                    <strong><bdi>{formatMoney(fee.amount)} {fee.currency}</bdi></strong>
+                  </li>
+                )))}
+              </ul>
+
+              <div className="co-choices" role="radiogroup" aria-label="طريقة دفع الرسوم">
+                {totals.allFeesLyd > 0 && !allowPartial && (
+                  <label className={`co-choice${choice === 'lyd' ? ' is-chosen' : ''}`}>
+                    <input type="radio" name="fee-choice" checked={choice === 'lyd'} onChange={() => setFeeChoice('lyd')} disabled={isPending} />
+                    <span className="co-choice__body">
+                      <strong>من محفظة الدينار</strong>
+                      <span>يُخصم <bdi>{formatMoney(totals.allFeesLyd)} LYD</bdi> كما هي{totals.allFeesUsd > 0 && <>، والرسوم بالدولار (<bdi>${formatMoney(totals.allFeesUsd)}</bdi>) تُضاف لمبلغ الشحن</>}.</span>
+                      <span className={walletLyd + 0.001 < totals.allFeesLyd ? 'co-choice__warn' : 'co-choice__note'}>في محفظة الدينار <bdi>{formatMoney(walletLyd)} LYD</bdi>{walletLyd + 0.001 < totals.allFeesLyd ? ' ولا تكفي.' : '.'}</span>
+                    </span>
+                  </label>
+                )}
+                {totals.allFeesLyd > 0 ? (
+                  <label className={`co-choice${choice === 'usd' ? ' is-chosen' : ''}`}>
+                    <input type="radio" name="fee-choice" checked={choice === 'usd'} disabled={isPending}
+                      onChange={() => { setFeeChoice('usd'); if (!feeRateInput && todayRate) setFeeRateInput(String(todayRate)); }} />
+                    <span className="co-choice__body">
+                      <strong>من محفظة الدولار بسعر صرف تختاره</strong>
+                      <span>تُحوَّل <bdi>{formatMoney(totals.allFeesLyd)} LYD</bdi> إلى <bdi>${formatMoney(totals.allFeesLydInUsd)}</bdi> وتُضاف لمبلغ الشحن.</span>
+                      {choice === 'usd' && (
+                        <span className="co-choice__rate">
+                          <TextField
+                            size="small" type="number" label="سعر الصرف (دينار للدولار)"
+                            value={feeRateInput}
+                            onChange={(event) => setFeeRateInput(event.target.value)} disabled={isPending}
+                            InputLabelProps={{ shrink: true }}
+                            inputProps={{ inputMode: 'decimal', min: 0.0001, step: 'any', dir: 'ltr' }}
+                            error={!(Number(feeRateInput) > 0)}
+                          />
+                          <small>{todayRate ? <>سعر المحاسب <bdi>{todayRate}</bdi>. غيّره إن اتفقت مع العميل على سعر آخر.</> : 'اكتب عدد الدنانير مقابل دولار واحد.'}</small>
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                ) : (
+                  <label className={`co-choice${choice !== 'later' ? ' is-chosen' : ''}`}>
+                    <input type="radio" name="fee-choice" checked={choice !== 'later'} onChange={() => setFeeChoice('lyd')} disabled={isPending} />
+                    <span className="co-choice__body">
+                      <strong>الآن مع الشحن</strong>
+                      <span>تُضاف <bdi>${formatMoney(totals.allFeesUsd)}</bdi> لمبلغ الشحن بالدولار.</span>
+                    </span>
+                  </label>
+                )}
+                <label className={`co-choice${choice === 'later' ? ' is-chosen' : ''}`}>
+                  <input type="radio" name="fee-choice" checked={choice === 'later'} onChange={() => setFeeChoice('later')} disabled={isPending} />
+                  <span className="co-choice__body">
+                    <strong>لاحقًا</strong>
+                    <span>يُسلَّم الطرد بالشحن فقط، وتبقى الرسوم على العميل. تُدفع من صفحة الطلبية في تبويب Payments.</span>
+                  </span>
+                </label>
+              </div>
+              {feeProblem && <p className="co-step__problem" role="alert"><TriangleAlert size={16} strokeWidth={2} /> {feeProblem}</p>}
+            </section>
+          )}
+
+          {currentStep === 'shipping' && (
+            <section className="co-step" aria-label={STEP_LABELS.shipping}>
+              {canCredit && <div className="co-credit-option">
+                <div className="co-payment-modes" role="group" aria-label="طريقة السداد">
+                  <button type="button" className={!allowPartial ? 'is-active' : ''} aria-pressed={!allowPartial} disabled={isPending} onClick={() => setAllowPartial(false)}>
+                    <CircleCheck size={17} aria-hidden="true" /> دفع كامل
+                  </button>
+                  <button type="button" className={allowPartial ? 'is-active' : ''} aria-pressed={allowPartial} disabled={isPending} onClick={() => setAllowPartial(true)}>
+                    <Wallet size={17} aria-hidden="true" /> دفع جزئي
+                  </button>
+                </div>
+                {allowPartial && <p>اكتب المدفوع، وسعر الصرف إن دفع بالدينار. المتبقي يُسجَّل دينًا على العميل.</p>}
+              </div>}
+
+              <div className="co-wallets">
+                <div>
+                  <span><Wallet size={14} strokeWidth={2} /> محفظة الدولار</span>
+                  <strong><bdi>${formatMoney(walletUsd)}</bdi></strong>
+                </div>
+                <div>
+                  <span><Wallet size={14} strokeWidth={2} /> محفظة الدينار</span>
+                  <strong><bdi>{formatMoney(walletLyd)} LYD</bdi></strong>
+                </div>
+                <div className="is-due">
+                  <span>المطلوب{payFees && totals.allFeesUsd + (effectiveFeeMode === 'usd' ? totals.allFeesLydInUsd : 0) > 0 ? ' مع الرسوم' : ''}</span>
+                  <strong><bdi>${formatMoney(totals.totalFees)}</bdi></strong>
+                </div>
+              </div>
+              {totals.separateLYD > 0 && <p className="co-step__note">ورسوم <bdi>{formatMoney(totals.separateLYD)} LYD</bdi> تُخصم وحدها من محفظة الدينار، فلا تكتبها هنا.</p>}
+
+              {canUsePoints && (
+                <PaymentPoints
+                  quote={pointsQuote.quote} balance={pointsQuote.balance} loading={pointsQuote.loading} failed={pointsQuote.failed}
+                  value={pointsInput} onChange={changePoints} totalUsd={totals.totalFees} disabled={isPending}
+                />
+              )}
+
+              <div className="co-payment-grid">
+                <TextField
+                  fullWidth
+                  label="من محفظة الدولار ($)"
+                  type="number"
+                  placeholder="0.00"
+                  InputLabelProps={{ shrink: true }}
+                  inputProps={{ inputMode: 'decimal', step: 0.01, min: 0, dir: 'ltr' }}
+                  value={payment.amountUSD}
+                  onChange={updatePayment('amountUSD')}
+                  onWheel={(event: any) => event.target.blur()}
+                  helperText={<button type="button" className="co-link-btn" onClick={payFullInUsd}>الكل بالدولار</button>}
+                />
+                <TextField
+                  fullWidth
+                  label="من محفظة الدينار (LYD)"
+                  type="number"
+                  placeholder="0.00"
+                  InputLabelProps={{ shrink: true }}
+                  inputProps={{ inputMode: 'decimal', step: 0.01, min: 0, dir: 'ltr' }}
+                  value={payment.amountLYD}
+                  onChange={updatePayment('amountLYD')}
+                  onWheel={(event: any) => event.target.blur()}
+                  helperText={allowPartial ? 'المدفوع فعليًا من محفظة الدينار' : paymentSummary.amountUSD > 0 ? `يدفع الباقي بعد الدولار: $${formatMoney(Math.max(0, paymentSummary.remainingUSD))}` : 'يدفع المطلوب كله'}
+                />
+                <TextField
+                  fullWidth
+                  label={allowPartial ? 'سعر الصرف المتفق عليه (دينار للدولار)' : 'سعر الصرف (دينار للدولار)'}
+                  type="number"
+                  placeholder="—"
+                  InputLabelProps={{ shrink: true }}
+                  value={allowPartial ? partialRate : paymentSummary.rate > 0 ? paymentSummary.rate : ''}
+                  onChange={event => setPartialRate(event.target.value)}
+                  disabled={!allowPartial}
+                  required={allowPartial && paymentSummary.amountLYD > 0}
+                  error={allowPartial && paymentSummary.amountLYD > 0 && !(Number.isFinite(paymentSummary.rate) && paymentSummary.rate > 0)}
+                  inputProps={{ ...(allowPartial && { inputMode: 'decimal', min: 0.0001, step: 'any' }), dir: 'ltr' }}
+                  helperText={allowPartial ? 'اكتبه إن دفع بالدينار' : 'يُحسب من مبلغ الدينار'}
+                />
+              </div>
+
+              <dl className="co-breakdown">
+                <div><dt>بالدولار</dt><dd><bdi>${formatMoney(paymentSummary.amountUSD)}</bdi></dd></div>
+                <div>
+                  <dt>بالدينار {paymentSummary.rate > 0 && <small>(<bdi>{formatMoney(paymentSummary.amountLYD)} LYD</bdi> بسعر {paymentSummary.rate})</small>}</dt>
+                  <dd><bdi>${formatMoney(paymentSummary.lydInUsd)}</bdi></dd>
+                </div>
+                <div className="is-total">
+                  <dt>المغطّى</dt>
+                  <dd><bdi>${formatMoney(paymentSummary.covered)} من ${formatMoney(dueTotal)}</bdi></dd>
+                </div>
+                {allowPartial && <div className="co-remaining" aria-live="polite"><dt>المتبقي على العميل</dt><dd dir="ltr">{paymentSummary.amountLYD > 0 && !(Number.isFinite(paymentSummary.rate) && paymentSummary.rate > 0) ? '—' : `$${formatMoney(Math.max(0, dueTotal - paymentSummary.covered))}`}</dd></div>}
+              </dl>
+
+              {paymentSummary.errors.length > 0 && (
+                <ul className="co-errors" role="alert">
+                  {paymentSummary.errors.map(error => (
+                    <li key={error}><TriangleAlert size={16} strokeWidth={2} /> {error}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {currentStep === 'review' && (
+            <section className="co-step" aria-label={STEP_LABELS.review}>
+              <dl className="co-review">
+                <div><dt>التاريخ</dt><dd>{isEarlierDay(deliveryDay) ? <bdi>{deliveryDay}</bdi> : 'اليوم'}</dd></div>
+                <div><dt>يُخصم من محفظة الدولار</dt><dd><bdi>${formatMoney(paymentSummary.amountUSD)}</bdi></dd></div>
+                <div><dt>يُخصم من محفظة الدينار</dt><dd><bdi>{formatMoney(paymentSummary.amountLYD + totals.separateLYD)} LYD</bdi></dd></div>
+                {pointsUsed > 0 && <div><dt>بالنقاط</dt><dd><bdi>{pointsUsed}</bdi> نقطة (<bdi>${formatMoney(pointsUsd)}</bdi>)</dd></div>}
+                {selectedHaveFees && (
+                  <div>
+                    <dt>الرسوم</dt>
+                    <dd>{choice === 'later'
+                      ? 'تبقى على العميل'
+                      : choice === 'usd' && totals.allFeesLyd > 0 ? <>بالدولار بسعر <bdi>{feeRate}</bdi></> : 'تُدفع الآن'}</dd>
+                  </div>
+                )}
+                {allowPartial && dueTotal - paymentSummary.covered > 0.005 && <div className="is-warn"><dt>يبقى دينًا على العميل</dt><dd><bdi>${formatMoney(dueTotal - paymentSummary.covered)}</bdi></dd></div>}
+              </dl>
+
+              <details className="co-selected-list">
+                <summary>الطرود ({selectedPackages.length})</summary>
+                {selectedPackages.map(pkg => (
+                  <div key={pkg.id} className="co-selected-item">
+                    <div>
+                      <span className="co-tracking">{pkg.trackingNumber || 'بدون رقم تتبع'}</span>
+                      <small dir="ltr">
+                        {pkg.weight} {pkg.measureUnit} x ${pkg.exiosPrice || 0}
+                        {pkg.boxesCount ? `, ${pkg.boxesCount} boxes` : ''}
+                        {pkg.locationPlace ? `, ${pkg.locationPlace}` : ''}
+                        {pkg.pointsUsd ? `, −$${formatMoney(pkg.pointsUsd)} points` : ''}
+                      </small>
+                    </div>
+                    <strong><bdi>${formatMoney(pkg.cost)}</bdi></strong>
+                  </div>
+                ))}
+              </details>
+            </section>
+          )}
         </DialogContent>
-        <DialogActions className="co-dialog-actions">
-          <button className="co-btn-ghost" onClick={closeDialog} disabled={isPending}>Cancel</button>
-          <button className="co-btn-primary" onClick={markAsDelivered} disabled={paymentSummary.errors.length > 0 || isPending}>
-            {isPending ? 'جارٍ الحفظ…' : allowPartial ? 'تسليم وإثبات المتبقي' : 'Confirm delivery'}
-          </button>
+        <DialogActions className="co-dialog-actions" dir="rtl">
+          {stepIndex === 0
+            ? <button className="co-btn-ghost" onClick={closeDialog} disabled={isPending}>إلغاء</button>
+            : <button className="co-btn-ghost" onClick={() => setStep(stepIndex - 1)} disabled={isPending}>رجوع</button>}
+          {currentStep !== 'review'
+            ? <button className="co-btn-primary" onClick={() => setStep(stepIndex + 1)} disabled={!canGoOn || isPending}>التالي</button>
+            : <button className="co-btn-primary" onClick={markAsDelivered} disabled={paymentSummary.errors.length > 0 || !!feeProblem || isPending}>
+              {isPending ? 'جارٍ الحفظ…' : allowPartial ? 'تسليم وتسجيل المتبقي' : 'تأكيد التسليم'}
+            </button>}
         </DialogActions>
       </Dialog>
 

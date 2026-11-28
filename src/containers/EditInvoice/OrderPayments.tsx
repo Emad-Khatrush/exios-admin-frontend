@@ -8,6 +8,7 @@ import { packageCharge, paidInUsd, totalDebts, totalPaid } from './orderConstant
 import PointsRedemptions, { Redemption } from './PointsRedemptions';
 import { CancelDialog } from '../Accounting/shared';
 import PaymentReturnDialog from './PaymentReturnDialog';
+import PackageFees from './PackageFees';
 import '../Loyalty/loyalty.scss';
 
 type Category = 'invoice' | 'receivedGoods';
@@ -424,8 +425,9 @@ const OrderPayments = (props: Props) => {
           </div>
         </header>
         {/* Shipping is paid only at delivery, from the delivery screen (owner, 2026-11-21): paid here,
-            the delivery asked the full amount again and the customer paid twice */}
-        <p className="op-muted">Shipping is paid when the packages are delivered, from the delivery screen.</p>
+            the delivery asked the full amount again and the customer paid twice. The fees are paid
+            on their own below (owner 2026-11-28). */}
+        <p className="op-muted">Shipping is paid when the packages are delivered, from the delivery screen. Transport and customs fees are included in the total and paid on their own below.</p>
         {!hasInvoice && hasRedemptions && pointsLine}
         <PaymentRows rows={payments.filter((payment) => payment.category === 'receivedGoods')} isAdmin={isAdmin} onDelete={deletePayment} onPreviewImages={props.onPreviewImages} {...rateProps}
           returns={returnsOf('receivedGoods')} onCancelReturn={setCancelingReturn} />
@@ -437,6 +439,9 @@ const OrderPayments = (props: Props) => {
         )}
 
       </section>
+
+      <PackageFees orderId={String(order._id)} isAdmin={isAdmin} wallet={wallet} refreshKey={`${payments.length}:${order.updatedAt || ''}`}
+        onPaid={(message) => props.onReturned?.(message)} />
 
       <section className="op-panel op-panel--wide">
         <header className="op-panel__head">

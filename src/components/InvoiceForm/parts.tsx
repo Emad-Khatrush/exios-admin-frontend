@@ -89,15 +89,19 @@ export const ToggleChip = ({ label, name, defaultChecked, checked, onChange, dis
 );
 
 // The journey of a package: one block per checkpoint, filled once it is reached. A click ticks
-// or unticks a block.
-export const Checkpoints = ({ steps, isDone, onToggle, disabled }: {
-  steps: PackageStep[], isDone: (name: string) => boolean, onToggle: (name: string) => void, disabled?: boolean
+// or unticks a block. adminSteps: steps an admin ticks by hand although they are locked for
+// everyone else (Received); they stay clickable when the rest of the package is locked.
+export const Checkpoints = ({ steps, isDone, onToggle, disabled, adminSteps = [], adminDisabled }: {
+  steps: PackageStep[], isDone: (name: string) => boolean, onToggle: (name: string) => void, disabled?: boolean,
+  adminSteps?: string[], adminDisabled?: boolean
 }) => (
   <ol className={`of-track of-track--${steps.length}`}>
-    {steps.map(({ name, label, hint, locked }, index) => {
+    {steps.map(({ name, label, hint, locked: stepLock }, index) => {
       const done = isDone(name);
+      const byAdmin = !!stepLock && adminSteps.includes(name);
+      const locked = byAdmin ? undefined : stepLock;
       const button = (
-        <button type="button" disabled={disabled || !!locked} aria-pressed={done} onClick={() => onToggle(name)} title={locked ? undefined : done ? `Untick: ${label}` : `Mark as done: ${label}`}>
+        <button type="button" disabled={byAdmin ? !!adminDisabled : disabled || !!locked} aria-pressed={done} onClick={() => onToggle(name)} title={locked ? undefined : done ? `Untick: ${label}${byAdmin ? ' (admin)' : ''}` : `Mark as done: ${label}${byAdmin ? ' (admin)' : ''}`}>
           <span className="of-track__mark">{done ? <BsCheck2 /> : index + 1}</span>
           <span className="of-track__text">
             <span className="of-track__label">{label}</span>

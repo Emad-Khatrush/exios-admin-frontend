@@ -409,6 +409,8 @@ $oc-ease: cubic-bezier(0.16, 1, 0.3, 1);
   &.is-danger { color: $oc-danger; background: $oc-danger-soft; }
   &.is-warn { color: $oc-warn; background: $oc-warn-soft; }
   &.is-info { color: $oc-muted; background: $oc-sunken; }
+  // A settled fee (X-Tracking > رسوم الطرود)
+  &.is-ok { color: $oc-ok; background: $oc-ok-soft; }
 }
 
 .oc-ok-mark { font-size: 0.75rem; color: $oc-faint; }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Autocomplete, Button, Checkbox, FormControlLabel, MenuItem, TextField } from '@mui/material';
-import { Plus } from 'lucide-react';
+import { Paperclip, Plus, X } from 'lucide-react';
 import { acc, errorText, newKey } from './accountingApi';
 import { createDocument } from './documentSave';
 import { accountLabel, useAccountingData } from './useAccountingData';
@@ -12,6 +12,8 @@ import { useBulk } from './bulk';
 import { AccountRef, Amount, Badge, DataTable, Ltr, Money, PageHeader, Panel, StatusBadge, Sub } from './ui';
 import { ListFilters, queryOf, recentFrom } from './ListFilters';
 import DayField from './DayField';
+import DocumentReceipts, { uploadDocumentFiles } from './DocumentReceipts';
+import { uploadErrorText } from '../../utils/shrinkImage';
 const PAYMENT_FILTERS = { vendorId: '', accountId: '', status: '', from: recentFrom(), to: '', search: '' };
 
 export const PaymentsList = () => {
@@ -91,6 +93,10 @@ export const PaymentsList = () => {
                 : <Money value={row.allocations.reduce((s: number, a: any) => s + a.amountUsd, 0)} />),
             },
             { key: 'status', header: 'الحالة', render: (row: any) => <StatusBadge status={row.status} /> },
+            // The transfer slips or receipts of the payment (owner 2026-11-28)
+            { key: 'receipts', header: 'الإيصالات', hideOnMobile: true, render: (row: any) => (
+              <DocumentReceipts model="AccountingSupplierPayment" id={row._id} files={row.attachments} canAdd={row.status === 'posted'} />
+            ) },
             { key: 'actions', header: '', align: 'end', render: (row: any) => (row.status !== 'posted' ? null : !row.autoFromBillId
               ? <Button size="small" color="error" onClick={(e) => { e.stopPropagation(); setCancel(row); }}>إلغاء</Button>
               // Paid on the spot with its bill: corrected or canceled from the bill, which carries the payment with it
@@ -149,7 +155,7 @@ export const ReceiptForm = () => {
   const navigate = useNavigate();
   const [receiptParams] = useSearchParams();
   const { accounts } = useAccountingData();
-  const { vendors } = useVendors();
+  const { vendors } = useVendors(receiptParams.get('vendorId'));
   const [vendorId, setVendorId] = useState(receiptParams.get('vendorId') || '');
   const [form, setForm] = useState<any>({ day: today(), toAccountId: '', amount: '', rate: '', note: '' });
   const [owed, setOwed] = useState<any[]>([]);
@@ -243,7 +249,8 @@ export const PaymentForm = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { accounts } = useAccountingData();
-  const { vendors } = useVendors();
+  // Opened from a vendor's page: that vendor is filled in, even when it is no longer active
+  const { vendors } = useVendors(params.get('vendorId'));
   const [vendorId, setVendorId] = useState(params.get('vendorId') || '');
   const [form, setForm] = useState<any>({ day: today(), fromAccountId: '', amount: '', rate: '', note: '', fromAdvance: false, advancePaymentId: '', employee: null, differenceTo: 'cost' });
   const [openBills, setOpenBills] = useState<any[]>([]);
@@ -262,6 +269,9 @@ export const PaymentForm = () => {
   // The bank statement may already hold this payment: it is then tied to its line, not typed a second time
   const { twins, checking: checkingStatement } = useStatementTwins(form.fromAdvance ? '' : form.fromAccountId, -Number(form.amount), form.day);
   const [twinChoice, setTwinChoice] = useState('');
+  // Receipt images picked before posting, uploaded right after
+  const [receipts, setReceipts] = useState<File[]>([]);
+  const receiptInput = useRef<HTMLInputElement>(null);
   const twinAnswer = twinChoice === 'other' || twins.some((twin) => twin._id === twinChoice) ? twinChoice : '';
 
   useEffect(() => {
@@ -345,7 +355,7 @@ export const PaymentForm = () => {
     try {
       setIsSaving(true);
       setError('');
-      await createDocument('payments', {
+      const saved = await createDocument('payments', {
         vendorId, day: form.day, fromAdvance: form.fromAdvance || undefined,
         advancePaymentId: form.fromAdvance ? form.advancePaymentId || undefined : undefined,
         fromAccountId: form.fromAdvance ? undefined : form.fromAccountId,
@@ -359,6 +369,16 @@ export const PaymentForm = () => {
           amount: sameCurrency && nativeRow(row) ? Number(allocationText(row)) : undefined })),
         idempotencyKey: idempotencyKey.current,
       }, () => setWaiting(true));
+      if (receipts.length && saved?._id) {
+        try {
+          await uploadDocumentFiles('AccountingSupplierPayment', saved._id, receipts);
+        } catch (err) {
+          // The payment is posted; only the files failed: they can be attached from the payments list
+          setError(`رُحّلت الدفعة ${saved.number || ''}، لكن تعذر إرفاق الإيصال: ${uploadErrorText(err)} أرفقه من قائمة الدفعات.`);
+          setWaiting(false); setIsSaving(false);
+          return;
+        }
+      }
       navigate(vendorId ? `/accounting/vendors/${vendorId}` : '/accounting/payments');
     } catch (err) {
       setError(errorText(err));
@@ -462,6 +482,23 @@ export const PaymentForm = () => {
 
       <Panel>
         <TextField label="ملاحظة" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} fullWidth />
+        {/* The transfer slip or receipt, attached once the payment is posted (owner 2026-11-28) */}
+        <div className="mt-3">
+          <input ref={receiptInput} type="file" hidden multiple accept="image/*,application/pdf"
+            onChange={(e) => { const picked = Array.from(e.target.files || []); setReceipts((prev) => [...prev, ...picked]); e.target.value = ''; }} />
+          <button type="button" className="acc-receipts__add" disabled={isSaving} onClick={() => receiptInput.current?.click()}>
+            <Paperclip size={14} /> إرفاق صورة الإيصال أو الحوالة
+          </button>
+          {receipts.length > 0 && (
+            <div className="acc-receipt-picks">
+              {receipts.map((file, index) => (
+                <span key={`${file.name}-${index}`}>{file.name}
+                  <button type="button" aria-label={`إزالة ${file.name}`} onClick={() => setReceipts((prev) => prev.filter((_, i) => i !== index))}><X size={12} /></button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="d-flex justify-content-end gap-2 mt-3">
           <Button onClick={() => navigate(-1)}>رجوع</Button>
           <Button variant="contained" disabled={isSaving || !vendorId || (!form.fromAdvance && (checkingStatement || (twins.length > 0 && !twinAnswer))) || (form.fromAdvance ? !allocatedUsd : !(form.fromAccountId && Number(form.amount) > 0))

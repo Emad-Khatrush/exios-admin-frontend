@@ -1033,6 +1033,44 @@
 @media (max-width: 420px) { .acc-bank-filters { grid-template-columns: minmax(0, 1fr); } }
 .acc-link-button { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: start; text-decoration: underline dotted; }
 
+// The receipts of a document (a supplier payment): small thumbnails, then a button to add (2026-11-28)
+.acc-receipts {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  &__thumb, &__more {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; overflow: hidden;
+    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--canvas); color: var(--muted); cursor: zoom-in;
+    img { width: 100%; height: 100%; object-fit: cover; }
+    &:hover { border-color: var(--accent-ink); }
+    &:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+  }
+  &__more { font-size: 12px; font-weight: 600; cursor: pointer; }
+  // A thumbnail with its × in the corner, shown on hover or keyboard focus (always on touch screens)
+  &__item { position: relative; display: inline-flex;
+    &:hover .acc-receipts__remove, &:focus-within .acc-receipts__remove { opacity: 1; }
+  }
+  &__remove {
+    position: absolute; top: -6px; inset-inline-end: -6px; display: grid; place-items: center;
+    width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--danger, #b42318); color: #fff; cursor: pointer; opacity: 0; transition: opacity .15s;
+    &:focus-visible { opacity: 1; outline: 2px solid var(--danger, #b42318); outline-offset: 1px; }
+    @media (hover: none) { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+  }
+  &__add {
+    display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px;
+    border: 1px dashed var(--line-strong); border-radius: 8px; background: none; color: var(--accent-ink);
+    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    &:hover:not(:disabled) { border-style: solid; background: var(--canvas); }
+    &:disabled { opacity: .6; cursor: wait; }
+  }
+  &__error { color: var(--danger, #b42318); font-size: 12px; }
+}
+// The receipts picked on a new payment, before it is saved
+.acc-receipt-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+  span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--canvas); border: 1px solid var(--line); font-size: 12px; }
+  button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0; line-height: 1; }
+}
+
 .acc-settlement-dialog {
   .MuiDialog-paper { border-radius: 18px; max-height: calc(100dvh - 48px); }
   .MuiDialogContent-root { padding: 22px 24px; background: var(--canvas); }

@@ -23,9 +23,11 @@ const BillForm = () => {
   const { id } = useParams();
   const [params] = useSearchParams();
   const { accounts, offices, currencies } = useAccountingData();
-  const { vendors, reload: reloadVendors } = useVendors();
+  // ?vendorId: opened from a vendor's page, that vendor is filled in
+  const vendorParam = !id ? params.get('vendorId') : null;
+  const { vendors, reload: reloadVendors } = useVendors(vendorParam);
   const [form, setForm] = useState<any>({
-    vendorId: '', withoutVendor: false, vendorRef: '', day: today(), currency: 'USD', rate: '', note: '',
+    vendorId: !id ? params.get('vendorId') || '' : '', withoutVendor: false, vendorRef: '', day: today(), currency: 'USD', rate: '', note: '',
     isCreditNote: !!params.get('creditFor'), originalBillId: params.get('creditFor') || '', payNow: false, paidBeforeCount: false, paidImmediatelyFrom: '', employee: null,
   });
   const [lines, setLines] = useState<any[]>([blankLine(params.get('tripId') ? 'trip' : params.get('orderId') ? 'order' : 'expense')]);
@@ -41,9 +43,24 @@ const BillForm = () => {
   const [editReason, setEditReason] = useState('');
   const [financialReview, setFinancialReview] = useState<any>(null);
   const [historicalPayment, setHistoricalPayment] = useState('preserve');
+  // A bill paid when it was entered: what was actually paid stays (default), or the payment was a
+  // typing mistake too and follows the new value (owner 2026-11-28)
+  const [paidOnSpot, setPaidOnSpot] = useState<'keep' | 'follow'>('keep');
+  // ?duplicate=<id>: a new bill filled from an existing one (owner 2026-11-28)
+  const duplicateOf = !id ? params.get('duplicate') : null;
   // An assumed historical payment marked unpaid earlier, which can be put back
   const [restorable, setRestorable] = useState<any>(null);
   const commitBusy = useRef(false);
+
+  // The vendor filled in from its page brings its usual currency, as picking it does
+  const vendorDefaulted = useRef(false);
+  useEffect(() => {
+    if (!vendorParam || vendorDefaulted.current || duplicateOf) return;
+    const vendor = vendors.find((v) => v._id === vendorParam);
+    if (!vendor) return;
+    vendorDefaulted.current = true;
+    if (vendor.defaultCurrency) setForm((prev: any) => (prev.vendorId === vendorParam ? { ...prev, currency: vendor.defaultCurrency } : prev));
+  }, [vendors, vendorParam, duplicateOf]);
 
   const expenseAccounts = useMemo(() => accounts.filter((a) => a.type === 'expense' && !a.isGroup && a.isActive), [accounts]);
   const assetAccounts = useMemo(() => accounts.filter((a) => a.type === 'asset' && !a.isGroup && a.isActive && !a.isCash && a.code.startsWith('15')), [accounts]);
@@ -70,7 +87,7 @@ const BillForm = () => {
         if (order) setLines([{ ...blankLine('order'), order }]);
       }).catch(() => {});
     }
-    const loadId = id || params.get('creditFor');
+    const loadId = id || params.get('creditFor') || duplicateOf;
     if (!loadId) return;
     setLoadingBill(true);
     acc.get(`bills/${loadId}`).then((res: any) => {
@@ -81,10 +98,13 @@ const BillForm = () => {
       const findById = (list: any[], value: any) => list.find((item) => item._id === value) || null;
       setForm((prev: any) => ({
         ...prev, vendorId: bill.vendorId?._id || bill.vendorId, currency: bill.currency, rate: bill.rate || '',
-        ...(id ? { vendorRef: bill.vendorRef || '', day: bill.day, note: bill.note || '', isCreditNote: bill.isCreditNote, originalBillId: bill.originalBillId || '' } : { isCreditNote: true }),
+        ...(id ? { vendorRef: bill.vendorRef || '', day: bill.day, note: bill.note || '', isCreditNote: bill.isCreditNote, originalBillId: bill.originalBillId || '' }
+          // A copy: a new bill of today, not a credit note, without the vendor's number of the original
+          : duplicateOf ? { note: bill.note || '', isCreditNote: false, originalBillId: '' }
+          : { isCreditNote: true }),
       }));
       const loaded = bill.lines.map((line: any) => ({
-        ...blankLine(line.target), savedId: id ? line._id : undefined, description: line.description, amount: id ? String(line.amount) : '', office: line.office || '',
+        ...blankLine(line.target), savedId: id ? line._id : undefined, description: line.description, amount: id || duplicateOf ? String(line.amount) : '', office: line.office || '',
         accountId: line.accountId || '', costCategory: line.costCategory || '', trip: findById(trips, line.tripId), order: findById(orders, line.orderId), packageId: line.packageId || '',
         asset: { name: line.asset?.name || '', usefulLifeMonths: line.asset?.usefulLifeMonths || '', salvageValue: line.asset?.salvageValue || '' },
         prepaid: { expenseAccountId: line.prepaid?.expenseAccountId || '', months: line.prepaid?.months || '', startMonth: line.prepaid?.startMonth || '' },
@@ -95,7 +115,7 @@ const BillForm = () => {
       });
     }).catch((err: any) => setError(errorText(err))).finally(() => setLoadingBill(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, duplicateOf]);
 
   const update = (key: string, change: any) => setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...change } : line)));
   // A customs line names the package cleared: the order's packages, the only one picked by itself
@@ -132,8 +152,20 @@ const BillForm = () => {
       asset: line.target === 'asset' ? { name: line.asset.name, usefulLifeMonths: Number(line.asset.usefulLifeMonths), salvageValue: Number(line.asset.salvageValue) || 0 } : undefined,
       prepaid: line.target === 'prepaid' ? { expenseAccountId: line.prepaid.expenseAccountId, months: Number(line.prepaid.months), startMonth: line.prepaid.startMonth || undefined } : undefined,
     })),
-    ...(postedBill ? { updatedAt: postedBill.updatedAt, reason: editReason, historicalPayment } : {}),
+    ...(postedBill ? { updatedAt: postedBill.updatedAt, reason: editReason, historicalPayment, paidOnSpot } : {}),
   });
+
+  // The preview again with the other choice for a bill paid on the spot (its fingerprint changes)
+  const choosePaidOnSpot = async (value: 'keep' | 'follow') => {
+    if (!financialReview || value === paidOnSpot) return;
+    setPaidOnSpot(value);
+    try {
+      setIsSaving(true); setError('');
+      const input = { ...financialReview.input, paidOnSpot: value };
+      setFinancialReview({ ...(await acc.post(`bills/${id}/edit-preview`, input)).data, input });
+    } catch (err) { setError(errorText(err)); }
+    finally { setIsSaving(false); }
+  };
 
   const save = async (asDraft: boolean, decision?: any) => {
     if (loadingBill || editLock || (postedBill && !editReason.trim())) return;
@@ -221,8 +253,21 @@ const BillForm = () => {
               : financialReview.historicalPayment === 'restore'
               ? 'يُسترجع السداد التاريخي كما كان قبل تحويل الفاتورة إلى غير مدفوعة، ويُلغى قيد التصحيح. لا تتحرك الخزينة أو البنك.'
               : financialReview.autoPayment
-              ? `الفاتورة مدفوعة فورًا: تُلغى دفعتها ${financialReview.autoPayment.number} وتُسجَّل دفعة جديدة بالقيمة والتاريخ المصححين من نفس الخزينة أو البنك، فتبقى الفاتورة مسددة بالكامل.`
+              ? `تُلغى الدفعة ${financialReview.autoPayment.number} وتُسجَّل دفعة جديدة بالقيمة والتاريخ المصححين من نفس الخزينة أو البنك، فتبقى الفاتورة مسددة بالكامل.`
               : 'يُحفظ التعديل وسببه وتُحدّث التكلفة. مبالغ الدفعات السابقة وعملاتها وحساباتها تبقى كما هي؛ قد ينتج متبقٍ للمورد أو رصيد لنا عنده.'}</Alert>
+            {financialReview.spotPayment && (
+              <div className="acc-choice-group mb-3" role="radiogroup" aria-label="الدفعة الفورية">
+                <p className="mb-2"><strong>الفاتورة دُفعت عند إدخالها</strong> (الدفعة {financialReview.spotPayment.number}: <Amount value={financialReview.spotPayment.amount} currency={financialReview.spotPayment.currency} />). ماذا حدث فعلًا؟</p>
+                <label className="d-flex gap-2 align-items-start mb-2">
+                  <input type="radio" name="paid-on-spot" checked={paidOnSpot === 'keep'} disabled={isSaving} onChange={() => choosePaidOnSpot('keep')} />
+                  <span><strong>المدفوع فعلًا كما هو</strong><br /><span className="acc-muted">تغيّرت قيمة الفاتورة فقط. الفرق يبقى للمورد (دفع جزئي) أو لنا عنده، والخزينة لا تتحرك.</span></span>
+                </label>
+                <label className="d-flex gap-2 align-items-start">
+                  <input type="radio" name="paid-on-spot" checked={paidOnSpot === 'follow'} disabled={isSaving} onChange={() => choosePaidOnSpot('follow')} />
+                  <span><strong>مبلغ الدفعة كان خطأ كتابة أيضًا</strong><br /><span className="acc-muted">دُفعت القيمة الجديدة نفسها: تُصحَّح الدفعة معها وتتحرك الخزينة أو البنك بالفرق.</span></span>
+                </label>
+              </div>
+            )}
             <dl className="mb-3">
               <dt>القيمة الحالية</dt><dd><Amount value={financialReview.oldTotal} currency={financialReview.oldCurrency} /></dd>
               <dt>القيمة بعد التعديل</dt><dd><Amount value={financialReview.newTotal} currency={financialReview.newCurrency} /></dd>

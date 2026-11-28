@@ -382,6 +382,22 @@ export class EditInvoice extends Component<Props, State> {
     });
   };
 
+  // The fees of a delivered package, saved on their own (owner 2026-11-28): the books follow at once,
+  // a paid fee lowered gives the extra back to the wallet. Resolves with the message for the dialog.
+  savePackageFees = async (packageId: string, fees: any): Promise<string> => {
+    const clean = (fee: any) => ({ amount: Number(fee?.amount) || 0, currency: fee?.currency || 'LYD' });
+    try {
+      const res: any = await api.update(`orders/${this.state.order._id}/packages/${packageId}/fees`, { domesticFee: clean(fees.domesticFee), customsFee: clean(fees.customsFee) });
+      await this.reloadOrder({ rows: true });
+      this.reloadMoney();
+      const returned = res?.data?.returned;
+      if (!res?.data?.changed?.length) return 'لا تغيير في الرسوم';
+      return returned ? `حُفظت الرسوم، ورجع ${returned.amount} ${returned.currency} الزائد إلى محفظة العميل` : 'حُفظت الرسوم. غير المدفوع منها يُدفع من تبويب Payments';
+    } catch (error) {
+      throw new Error(apiErrorMessage(error));
+    }
+  };
+
   // Files of one package; the form shows whatever this returns
   imagesOfPackage = (order: any, packageId: string) => (order.paymentList || []).find((row: any) => row?._id === packageId)?.images || [];
 
@@ -614,6 +630,7 @@ export class EditInvoice extends Component<Props, State> {
               onRemovePackage={this.removePackage}
               onUploadPackageFiles={this.uploadPackageFiles}
               onDeletePackageFile={this.deletePackageFile}
+              onSavePackageFees={this.savePackageFees}
             />
             <div className="op-savebar">
               <span className={hasChanges ? 'op-savebar__dirty' : 'op-muted'}>{order.isCanceled ? 'A cancelled order cannot be changed.' : hasChanges ? 'You have unsaved changes.' : 'No changes to save.'}</span>

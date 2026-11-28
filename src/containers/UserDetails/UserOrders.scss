@@ -712,3 +712,205 @@ $co-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
 // What points already paid on a package, beside its cost
 .customer-orders .co-points-paid dd { color: #8a5a12; }
+
+// A fee on a package waiting for delivery (transport, customs): seen before it is handed over
+.customer-orders .co-package-meta .co-fee-tag {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #fff4dc;
+  color: #8a5a00;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+// ---- The delivery dialog in steps (owner 2026-11-28): fees, shipping, review ----
+$co-step: #087569;
+$co-step-soft: #eaf4f1;
+
+.co-dialog {
+  .co-dialog-head--row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+
+    .co-delivery-day { flex: 0 0 180px; }
+  }
+
+  // The track: one numbered block per step, the current one filled, the done ones ticked and
+  // clickable to go back
+  .co-steps {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+
+    li { flex: 1 1 0; min-width: 0; }
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      border-bottom: 3px solid $co-line;
+      background: none;
+      color: $co-muted;
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-align: start;
+      cursor: default;
+
+      &:focus-visible { outline: 2px solid $co-step; outline-offset: 2px; }
+    }
+
+    .co-steps__mark {
+      display: inline-grid;
+      flex: 0 0 24px;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: $co-canvas;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .is-current button {
+      border-bottom-color: $co-step;
+      color: $co-ink;
+
+      .co-steps__mark { background: $co-step; color: #fff; }
+    }
+
+    .is-done button {
+      border-bottom-color: $co-step;
+      color: $co-step;
+      cursor: pointer;
+
+      &:hover:not(:disabled) { background: $co-step-soft; }
+      .co-steps__mark { background: $co-step-soft; color: $co-step; }
+    }
+  }
+
+  .co-step {
+    animation: co-rise 0.25s $co-ease;
+  }
+
+  .co-step__lead { margin: 0 0 12px; font-size: 0.9rem; color: $co-ink; }
+  .co-step__note { margin: -12px 0 16px; font-size: 0.85rem; color: $co-muted; }
+
+  .co-step__problem {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: $co-danger;
+
+    svg { flex: none; margin-top: 2px; }
+  }
+
+  .co-fee-list {
+    display: grid;
+    margin: 0 0 16px;
+    padding: 4px 14px;
+    list-style: none;
+    background: $co-canvas;
+    border-radius: 10px;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      font-size: 0.875rem;
+
+      & + li { border-top: 1px solid $co-line; }
+    }
+
+    .co-tracking { margin-inline-start: 6px; color: $co-muted; }
+    strong { font-variant-numeric: tabular-nums; }
+  }
+
+  // The fee options: whole cards to click, the chosen one outlined in the step colour
+  .co-choices { display: grid; gap: 8px; }
+
+  .co-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid $co-line;
+    border-radius: 10px;
+    cursor: pointer;
+
+    input { margin-top: 4px; accent-color: $co-step; }
+    &:hover { border-color: darken($co-line, 12%); }
+    &:focus-within { outline: 2px solid $co-step; outline-offset: 1px; }
+
+    &.is-chosen {
+      border-color: $co-step;
+      background: $co-step-soft;
+    }
+  }
+
+  .co-choice__body {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    font-size: 0.85rem;
+    color: $co-muted;
+
+    strong { font-size: 0.95rem; color: $co-ink; }
+  }
+
+  .co-choice__note { font-size: 0.8rem; }
+  .co-choice__warn { font-size: 0.8rem; font-weight: 600; color: $co-danger; }
+  .co-choice__rate {
+    display: grid;
+    gap: 4px;
+    max-width: 240px;
+    margin-top: 10px;
+
+    .MuiOutlinedInput-root { background: #fff; border-radius: 8px; }
+    small { font-size: 0.78rem; color: $co-muted; }
+  }
+
+  // The last look: what leaves each wallet
+  .co-review {
+    display: grid;
+    margin: 0 0 16px;
+    padding: 4px 16px;
+    border: 1px solid $co-line;
+    border-radius: 12px;
+
+    > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+
+      & + div { border-top: 1px solid $co-line; }
+    }
+
+    dt { font-size: 0.875rem; color: $co-muted; }
+    dd { margin: 0; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .is-warn dd { color: $co-danger; }
+  }
+
+  @media (max-width: 599px) {
+    .co-dialog-head--row { flex-direction: column; }
+    .co-dialog-head--row .co-delivery-day { flex-basis: auto; width: 100%; }
+    .co-steps button { flex-direction: column; text-align: center; font-size: 0.8rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .co-step { animation: none; }
+  }
+}

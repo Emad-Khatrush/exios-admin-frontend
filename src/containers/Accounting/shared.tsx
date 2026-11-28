@@ -105,10 +105,22 @@ export const userLabel = (user: any) => `${user.customerId ? `${user.customerId}
 export const tripLabel = (trip: any) => `${trip.voyage} · ${trip.shippingType === 'air' ? 'جوي' : trip.shippingType === 'sea' ? 'بحري' : 'داخلي'}${trip.status === 'finished' ? ' (مكتملة)' : ''}`;
 export const orderLabel = (order: any) => `${order.orderId} · ${order.customerInfo?.fullName || ''}`;
 
-export const useVendors = () => {
+// The active vendors. `ensureId`: a vendor the page opened with (?vendorId from its statement): when
+// it is not active it is added too, so its name shows instead of an empty field (owner 2026-11-28)
+export const useVendors = (ensureId?: string | null) => {
   const [vendors, setVendors] = useState<any[]>([]);
-  const reload = () => acc.get('vendors', { active: 'true' }).then((res: any) => setVendors(res.data.results)).catch(() => {});
-  useEffect(() => { reload(); }, []);
+  const reload = () => acc.get('vendors', { active: 'true' }).then(async (res: any) => {
+    const active = res.data.results || [];
+    if (ensureId && !active.some((v: any) => v._id === ensureId)) {
+      const all = (await acc.get('vendors')).data.results || [];
+      const wanted = all.find((v: any) => v._id === ensureId);
+      setVendors(wanted ? [...active, wanted] : active);
+      return;
+    }
+    setVendors(active);
+  }).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { reload(); }, [ensureId]);
   return { vendors, reload };
 };
 

@@ -1,8 +1,10 @@
 import { Alert, CircularProgress } from '@mui/material';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactReduxContext } from 'react-redux';
 import { CheckCircle2, Wallet, X } from 'lucide-react';
 import moment from 'moment';
 import api from '../../api';
+import { isEarlierDay, operationMoment, todayDay } from '../../utils/operationDay';
 import { calculateTotalWallet } from '../../utils/methods';
 import { getErrorMessage } from '../../utils/errorHandler';
 import { Debt } from '../../models';
@@ -29,13 +31,18 @@ export default function BulkDebtPayDialog({ item, setDialog, onSaved, onBusyChan
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<Record<string, { amount: number; currency: Currency }>>({});
   const lock = useRef(false);
+  // The payments' day: today, or an earlier day an admin picks (owner 2026-11-28)
+  // Read from the store when there is one (the dialog is also rendered without it): not an admin otherwise
+  const redux = useContext(ReactReduxContext);
+  const isAdmin = !!(redux?.store?.getState() as any)?.session?.account?.roles?.isAdmin;
+  const [day, setDay] = useState(todayDay);
   const changeAmount = (id: string, value: string) => setAmounts(prev => ({ ...prev, [id]: value }));
   // The accountant's dinar rate for today fills the rate in; it can be raised, or lowered down to
   // the lowest allowed (the API refuses lower), like an order's wallet payment
   const [limits, setLimits] = useState<DinarRateLimits | null>(null);
   useEffect(() => {
     let active = true;
-    api.get('payment-rate', { date: moment().format('YYYY-MM-DD') })
+    api.get('payment-rate', { date: day })
       .then((res: any) => {
         if (!active) return;
         const found = res.data?.limits || null;
@@ -44,7 +51,7 @@ export default function BulkDebtPayDialog({ item, setDialog, onSaved, onBusyChan
       })
       .catch(() => undefined);
     return () => { active = false; };
-  }, []);
+  }, [day]);
   useEffect(() => {
     let active = true; setWalletLoading(true); setWalletError(false);
     api.get(`wallet/${owner?._id}`).then(res => { if (active) { if (!Array.isArray(res.data?.results)) throw new Error('Invalid wallet'); setWallet(res.data.results); } })
@@ -88,7 +95,7 @@ export default function BulkDebtPayDialog({ item, setDialog, onSaved, onBusyChan
     try {
       for (const row of plan) {
         const body = new FormData();
-        body.append('createdAt', new Date().toISOString()); body.append('amount', String(row.amount)); body.append('currency', row.currency);
+        body.append('createdAt', operationMoment(day)); body.append('amount', String(row.amount)); body.append('currency', row.currency);
         body.append('rate', row.currency === row.debt.currency ? '0' : rate); body.append('sameCurrency', String(row.currency === row.debt.currency));
         if ((row.debt as any).debtType) body.append('debtType', (row.debt as any).debtType);
         const res: any = await api.fetchFormData(`balances/${row.debt._id}/paymentHistory`, 'POST', body);
@@ -108,6 +115,7 @@ export default function BulkDebtPayDialog({ item, setDialog, onSaved, onBusyChan
       <div className="bdp-wallet"><Wallet size={18} /><span>المتاح في المحفظة</span>{walletLoading ? <span role="status">جارٍ التحميل…</span> : walletError ? <button type="button" onClick={() => setWalletRetry(n => n + 1)}>تعذر التحميل · إعادة المحاولة</button> : <strong><bdi>{formatAmount(available.USD)} USD</bdi><bdi>{formatAmount(available.LYD)} LYD</bdi></strong>}</div>
       <fieldset className="bdp-settings" disabled={saving || Object.keys(done).length > 0}>
         <legend>طريقة السداد</legend>
+        <label className="bdp-rate">تاريخ السداد<input type="date" dir="ltr" value={day} max={todayDay()} disabled={!isAdmin} onChange={e => e.target.value && setDay(e.target.value)} /><small>{!isAdmin ? 'يغيّره الأدمن فقط' : isEarlierDay(day) ? 'الخصم من المحفظة يُسجَّل بهذا التاريخ' : 'اليوم'}</small></label>
         <div className="bdp-currencies" role="group" aria-label="عملة سداد الديون الدولارية"><button type="button" aria-pressed={currency === 'USD'} onClick={() => { setCurrency('USD'); setAmounts({}); }}>بالدولار <bdi>USD</bdi></button><button type="button" aria-pressed={currency === 'LYD'} onClick={() => { setCurrency('LYD'); setAmounts({}); }}>بالدينار <bdi>LYD</bdi></button></div>
         {currency === 'LYD' && open.some(d => d.currency === 'USD') && <label className="bdp-rate">سعر الصرف<input type="number" inputMode="decimal" step="any" min="0" value={rate} onChange={e => { setRate(e.target.value); setAmounts({}); }} placeholder="مثال: 7.5" /><small>عدد الدنانير مقابل دولار واحد · <bdi dir="ltr">1 USD = {rate || '…'} LYD</bdi>{limits && <> · سعر المحاسب <bdi dir="ltr">{limits.rate}</bdi>، الأدنى <bdi dir="ltr">{limits.minimum}</bdi></>}</small></label>}
         {open.some(d => d.currency === 'LYD') && <p className="bdp-note">الديون الأصلية بالدينار تُسدَّد من محفظة الدينار. اختيار العملة أعلاه يخص الديون الدولارية.</p>}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
+import api from '../../api';
 import { useNavigate } from 'react-router-dom';
 import {
   Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, TextField,
@@ -666,7 +667,11 @@ const AttachSheet = ({ entryId }: { entryId: string }) => {
     Array.from(files).forEach((file) => body.append('files', file));
     try {
       setState('…');
-      await acc.post(`entries/${entryId}/attachments`, body);
+      // As a file upload: the JSON client would label the photo as JSON and the server refuse it
+      const result: any = await api.fetchFormData(`accounting/entries/${entryId}/attachments`, 'POST', body);
+      if (result instanceof Error) throw result;
+      // eslint-disable-next-line no-throw-literal
+      if (!result || result.success === false) throw { response: { data: result } };
       setState('أُرفقت');
     } catch (err) {
       setState(errorText(err));

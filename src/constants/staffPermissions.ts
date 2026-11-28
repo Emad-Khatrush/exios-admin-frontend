@@ -4,7 +4,7 @@
 // the pages their role gave them (App.tsx, components/Sidebar/routes.tsx).
 export type StaffPermission =
   | 'invoices_create' | 'invoices_edit' | 'invoices_payments' | 'invoices_cancel' | 'invoices_list'
-  | 'tracking' | 'delivery' | 'delivery_on_credit'
+  | 'tracking' | 'delivery' | 'delivery_on_credit' | 'package_fees'
   | 'clients' | 'passports' | 'special_prices' | 'wallets' | 'wallet_transactions' | 'wallet_exchange' | 'debts' | 'returned_payments' | 'expenses'
   | 'inventory' | 'warehouse'
   | 'marketing' | 'goals' | 'analytics' | 'customer_analytics' | 'ratings' | 'loyalty' | 'loyalty_customer' | 'loyalty_adjust' | 'loyalty_level'
@@ -12,7 +12,8 @@ export type StaffPermission =
 
 // path -> the permissions that open it (any one is enough)
 export const PAGE_PERMISSIONS: Record<string, StaffPermission[]> = {
-  '/xtracking': ['tracking'],
+  // package_fees: the «رسوم الطرود» tab only, for staff the owner gives it to without the rest
+  '/xtracking': ['tracking', 'package_fees'],
   '/invoices': ['invoices_list'],
   '/dailyReport': ['invoices_list'],
   '/invoice/add': ['invoices_create'],

@@ -10,6 +10,7 @@ import { CancelDialog, useVendors } from './shared';
 import { useBulk } from './bulk';
 import { recentFrom } from './ListFilters';
 import { Amount, Badge, DataTable, FilterBar, Ltr, Money, Open, PageHeader, Panel, Stat, StatGrid, StatusBadge, Sub } from './ui';
+import DocumentReceipts from './DocumentReceipts';
 import DayField from './DayField';
 const PAGE_SIZE = 50;
 export const TARGET_LABELS: Record<string, string> = { trip: 'تكلفة رحلة', order: 'تكلفة طلب شراء', expense: 'مصروف', asset: 'أصل ثابت', prepaid: 'مصروف مقدم', customs: 'تخليص جمركي لطرد', stock: 'مخزون الشركة' };
@@ -18,10 +19,12 @@ const BILL_TARGET_LABELS: Record<string, string> = { ...TARGET_LABELS, yuan: 'ش
 
 // A posted bill's status by what is still owed on it (owner's request 2026-10-04): paid once paid,
 // partly paid, or plain "posted" while nothing is paid. Drafts and cancelled bills keep theirs.
-export const BillStatus = ({ bill, open, paymentStatus }: { bill: any; open?: number; paymentStatus?: string }) => {
+// openNative: what is left in the bill's own currency, when known (shown instead of the dollars)
+export const BillStatus = ({ bill, open, paymentStatus, openNative }: { bill: any; open?: number; paymentStatus?: string; openNative?: number | null }) => {
   if (bill.status !== 'posted' || bill.isCreditNote || !paymentStatus) return <StatusBadge status={bill.status} />;
   if (paymentStatus === 'paid') return <Badge tone="ok">مدفوعة</Badge>;
-  if (paymentStatus === 'partial') return <><Badge tone="warn">مدفوعة جزئياً</Badge><Sub>باقي <Money value={open || 0} tone="plain" /></Sub></>;
+  if (paymentStatus === 'partial') return <><Badge tone="warn">مدفوعة جزئياً</Badge><Sub>باقي {bill.currency !== 'USD' && openNative !== null && openNative !== undefined
+    ? <Amount value={openNative} currency={bill.currency} /> : <Money value={open || 0} tone="plain" />}</Sub></>;
   return <><Badge tone="info">مُرحَّلة</Badge><Sub>غير مدفوعة</Sub></>;
 };
 
@@ -227,15 +230,18 @@ export const BillDetail = () => {
   };
 
   if (!data) return error ? <Alert severity="error">{error}</Alert> : <div className="acc-empty">جارٍ التحميل…</div>;
-  const { bill, payments, creditNotes, entries, open, paymentStatus, trips, orders } = data;
+  const { bill, payments, creditNotes, entries, open, paymentStatus, trips, orders, openNative, paidNative } = data;
+  // In the bill's own currency when it is not dollars (owner 2026-11-28)
+  const inNative = bill.currency !== 'USD' && openNative !== null && openNative !== undefined;
   const nameOf = (list: any[], value: string, field: string) => list.find((item: any) => item._id === value)?.[field] || value;
 
   return (
     <>
       <PageHeader
-        title={<>{bill.isCreditNote ? 'إشعار دائن' : 'فاتورة'} <Ltr>{bill.number || '(مسودة)'}</Ltr> <BillStatus bill={bill} open={open} paymentStatus={paymentStatus} /></>}
+        title={<>{bill.isCreditNote ? 'إشعار دائن' : 'فاتورة'} <Ltr>{bill.number || '(مسودة)'}</Ltr> <BillStatus bill={bill} open={open} paymentStatus={paymentStatus} openNative={openNative} /></>}
         subtitle={<>
-          {bill.vendorId?.name} · <Ltr>{bill.day}</Ltr>{bill.vendorRef && <> · رقم فاتورة المورد <Ltr>{bill.vendorRef}</Ltr></>}
+          {/* The vendor opens its statement (owner 2026-11-28) */}
+          {bill.vendorId?._id ? <RouterLink className="acc-link" to={`/accounting/vendors/${bill.vendorId._id}`} title="كشف حساب المورد">{bill.vendorId.name}</RouterLink> : bill.vendorId?.name} · <Ltr>{bill.day}</Ltr>{bill.vendorRef && <> · رقم فاتورة المورد <Ltr>{bill.vendorRef}</Ltr></>}
           {bill.importReference && <> · استيراد Excel <Ltr>{bill.importReference}</Ltr></>}
           {' · '}<Ltr>{bill.currency}</Ltr>{bill.rate ? <> بسعر <Ltr>{bill.rate}</Ltr></> : null}
           {bill.createdBy && ` · بواسطة ${bill.createdBy.firstName} ${bill.createdBy.lastName}`}
@@ -254,6 +260,8 @@ export const BillDetail = () => {
             {!bill.isCreditNote && open > 0 && <Button variant="contained" onClick={() => navigate(`/accounting/payments/new?vendorId=${bill.vendorId?._id}&billId=${bill._id}`)}>دفع</Button>}
             {!bill.isCreditNote && open < 0 && <Button variant="contained" onClick={() => navigate(`/accounting/receipts/new?vendorId=${bill.vendorId?._id}`)}>استلام الرصيد من المورد</Button>}
             {!bill.isCreditNote && !bill.yuanPurchaseId && !bill.lines.some((l: any) => l.target === 'stock') && <Button variant="outlined" onClick={() => navigate(`/accounting/bills/new?creditFor=${bill._id}`)}>إشعار دائن</Button>}
+            {/* A new bill filled from this one, to change and post (owner 2026-11-28) */}
+            {!bill.isCreditNote && !bill.yuanPurchaseId && (access.can('purchases') || access.isOwner) && <Button variant="outlined" onClick={() => navigate(`/accounting/bills/new?duplicate=${bill._id}`)}>تكرار</Button>}
             {bill.yuanPurchaseId ? <Button variant="outlined" onClick={() => navigate('/accounting/alipay')}>عرض شراء اليوان أو إلغاؤه</Button> : <Button color="error" variant="outlined" onClick={() => setCancelOpen(true)}>إلغاء</Button>}
           </>}
         </>}
@@ -266,8 +274,13 @@ export const BillDetail = () => {
 
       {open !== null && (
         <StatGrid>
-          <Stat label="إجمالي الفاتورة" value={<Money value={bill.totalUsd} />} hint={<Amount value={bill.total} currency={bill.currency} />} />
-          <Stat label={open < 0 ? 'رصيد لنا عند المورد' : 'المتبقي للمورد'} value={<Money value={Math.abs(open)} />} tone={open > 0 ? 'warn' : 'accent'} hint={open > 0 ? 'لم تُسدَّد بالكامل' : open < 0 ? 'يمكن تسويته أو استلامه من المورد' : 'مسددة'} />
+          <Stat label="إجمالي الفاتورة" value={inNative ? <Amount value={bill.total} currency={bill.currency} /> : <Money value={bill.totalUsd} />}
+            hint={inNative ? <Money value={bill.totalUsd} /> : <Amount value={bill.total} currency={bill.currency} />} />
+          {inNative && <Stat label="المدفوع منها" value={<Amount value={paidNative} currency={bill.currency} />} hint={<Money value={bill.totalUsd - open} />} />}
+          <Stat label={open < 0 ? 'رصيد لنا عند المورد' : 'المتبقي للمورد'}
+            value={inNative ? <Amount value={Math.abs(openNative)} currency={bill.currency} /> : <Money value={Math.abs(open)} />}
+            tone={open > 0 ? 'warn' : 'accent'}
+            hint={<>{inNative && <><Money value={Math.abs(open)} /> · </>}{open > 0 ? 'لم تُسدَّد بالكامل' : open < 0 ? 'يمكن تسويته أو استلامه من المورد' : 'مسددة'}</>} />
         </StatGrid>
       )}
 
@@ -299,7 +312,29 @@ export const BillDetail = () => {
 
       {(payments.length > 0 || creditNotes.length > 0 || entries.length > 0) && (
         <Panel title="مرتبط بهذه الفاتورة">
-          {payments.map((p: any) => <div key={p._id} className="mb-1">دفعة <Ltr>{p.number}</Ltr> · <Ltr>{p.day}</Ltr> <StatusBadge status={p.status} /></div>)}
+          {/* Each payment opens its entry (details and payment voucher), as in the payments list */}
+          {payments.map((p: any) => {
+            // What this payment paid on THIS bill: one payment can pay several bills (owner 2026-11-28:
+            // a 2,500 ¥ payment showed beside a 1,500 ¥ bill as if it had paid too much)
+            const share = (p.allocations || []).filter((a: any) => String(a.billId) === String(bill._id));
+            const shareUsd = share.reduce((sum: number, a: any) => sum + (a.amountUsd || 0), 0);
+            // From the server, counted as the payment page counts it (an old payment's yuan included)
+            const shareNative = p.shareNative ?? null;
+            const sharedWithOthers = (p.allocations || []).some((a: any) => String(a.billId) !== String(bill._id));
+            return (
+            <div key={p._id} className="mb-1 d-flex flex-wrap align-items-center gap-2">
+              <span>دفعة {p.entryId
+                ? <RouterLink className="acc-link" to={`/accounting/entries/${p.entryId}`} title="فتح قيد الدفعة"><Ltr>{p.number}</Ltr></RouterLink>
+                : <Ltr>{p.number}</Ltr>} · <Ltr>{p.day}</Ltr>
+                {share.length > 0 && <> · على هذه الفاتورة {shareNative !== null
+                  ? <><Amount value={shareNative} currency={bill.currency} /> (<Money value={shareUsd} />)</> : <Money value={shareUsd} />}</>}
+                {sharedWithOthers && p.amount ? <Sub>من دفعة إجماليها <Amount value={p.amount} currency={p.currency} /> وُزّعت على أكثر من فاتورة</Sub> : null}
+              </span>
+              <StatusBadge status={p.status} />
+              <DocumentReceipts model="AccountingSupplierPayment" id={p._id} files={p.attachments} canAdd={p.status === 'posted'} />
+            </div>
+            );
+          })}
           {creditNotes.map((n: any) => <div key={n._id} className="mb-1">إشعار دائن <RouterLink className="acc-link" to={`/accounting/bills/${n._id}`}>{n.number}</RouterLink> · <Money value={n.totalUsd} /> <StatusBadge status={n.status} /></div>)}
           {entries.map((e: any) => <div key={e._id} className="mb-1">القيد <RouterLink className="acc-link" to={`/accounting/entries/${e._id}`}>{e.number}</RouterLink>{e.status === 'reversed' && <> <Badge tone="muted">أُلغي</Badge></>}</div>)}
         </Panel>

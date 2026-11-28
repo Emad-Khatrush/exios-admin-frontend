@@ -206,7 +206,7 @@ export const VendorStatement = () => {
         title={data?.vendor.name || 'كشف حساب مورد'}
         subtitle={data ? `${VENDOR_TYPES[data.vendor.type]} · كشف ما تدين به الشركة لهذا المورد` : undefined}
         actions={data && <>
-          <Button variant="outlined" onClick={() => navigate('/accounting/bills/new')}>فاتورة جديدة</Button>
+          <Button variant="outlined" onClick={() => navigate(`/accounting/bills/new?vendorId=${data.vendor._id}`)}>فاتورة جديدة</Button>
           <Button variant="contained" onClick={() => navigate(`/accounting/payments/new?vendorId=${data.vendor._id}`)}>دفع</Button>
         </>}
       />

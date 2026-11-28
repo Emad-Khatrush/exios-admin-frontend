@@ -55,6 +55,8 @@ type Props = {
   onRemovePackage: (index: number) => void
   onUploadPackageFiles?: (event: any) => Promise<any[]>
   onDeletePackageFile?: (file: any, packageId: string) => Promise<any[]>
+  // The fees of a delivered package, saved on their own (see PackageDialog)
+  onSavePackageFees?: (packageId: string, fees: any) => Promise<string | void>
 }
 
 const rowKey = (row: any, index: number) => row?._id || row?.index || index;
@@ -439,7 +441,13 @@ const InvoiceForm = (props: Props) => {
           const hidden = payment?.settings?.visableForClient === false;
           const paid = stepDone(payment, 'paid');
           const packageLocked = isCanceled || stepDone(payment, 'received');
-          const toggleStep = (name: string) => { if (!packageLocked) handleChange({ target: { id: String(index), name } }); };
+          // An admin ticks or unticks Received by hand (owner 2026-11-28); for everyone else it
+          // follows the delivery only
+          const adminSteps = roles.isAdmin ? ['received'] : [];
+          const toggleStep = (name: string) => {
+            if (adminSteps.includes(name) ? isCanceled : packageLocked) return;
+            handleChange({ target: { id: String(index), name } });
+          };
 
           const images = payment?.images?.length > 0 && (
             <AvatarGroup max={3} className="of-package__images">
@@ -515,7 +523,7 @@ const InvoiceForm = (props: Props) => {
                 </div>
               </header>
 
-              <Checkpoints steps={hasLinks ? PACKAGE_STEPS : SHIPPING_STEPS} disabled={packageLocked} isDone={(name) => stepDone(payment, name)} onToggle={toggleStep} />
+              <Checkpoints steps={hasLinks ? PACKAGE_STEPS : SHIPPING_STEPS} disabled={packageLocked} adminSteps={adminSteps} adminDisabled={isCanceled} isDone={(name) => stepDone(payment, name)} onToggle={toggleStep} />
 
               <dl className="of-package__facts">
                 <div><dt>Weight</dt><dd>{figures.weight ? `${figures.weight} ${figures.unit}` : 'Not set'}</dd></div>
@@ -586,6 +594,7 @@ const InvoiceForm = (props: Props) => {
         orderId={invoice?._id ? String(invoice._id) : undefined}
         customerId={customerId}
         onUseCustomer={isCanceled ? undefined : useReportingCustomer}
+        onSaveFees={isCanceled ? undefined : props.onSavePackageFees}
       />
 
       <Dialog open={removingPackage !== null} onClose={() => setRemovingPackage(null)}>
