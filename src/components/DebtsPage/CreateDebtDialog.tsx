@@ -19,10 +19,43 @@ const CreateDebtDialog = (props: Props) => {
   const [form, setForm] = useState<any>({ debtType: props.debtType });
   const [error, setError] = useState<string>();
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  // A purchase debt fills the order's remaining by itself (owner 2026-11-30) until the amount is typed
+  const [remaining, setRemaining] = useState<any>(null);
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [confirmDifference, setConfirmDifference] = useState(false);
 
   const onChangeHandler = (event: any) => {
+    if (event.target.name === 'amount') setAmountTouched(true);
+    if (['amount', 'currency'].includes(event.target.name)) setConfirmDifference(false);
     setForm({ ...form, [event.target.name]: event.target.value });
   }
+
+  const orderNumber = (props.orderId || form.orderId || '').trim();
+  const isPurchase = form.debtType === 'invoice';
+  useEffect(() => {
+    setRemaining(null);
+    if (!orderNumber || !isPurchase) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      api.get('balances/purchase-remaining', { orderId: orderNumber })
+        .then((res: any) => { if (alive) setRemaining(res.data?.found ? res.data : null); })
+        .catch(() => { if (alive) setRemaining(null); });
+    }, props.orderId ? 0 : 400);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [orderNumber, isPurchase, props.orderId]);
+
+  // What the debt should be in the chosen currency: the remaining not yet covered by a debt
+  const currency = form.currency || 'USD';
+  const expected = remaining && (currency === 'USD' || remaining.rate > 0)
+    ? Math.round(Math.max(remaining.gap, 0) * (currency === 'LYD' ? remaining.rate : 1)) / 100 : null;
+  useEffect(() => {
+    if (expected === null || amountTouched) return;
+    setForm((current: any) => ({ ...current, currency, amount: expected }));
+  }, [expected, amountTouched, currency]);
+  const typed = form.amount === undefined || form.amount === '' ? null : Number(form.amount);
+  const difference = expected !== null && typed !== null && Number.isFinite(typed) ? Math.round((typed - expected) * 100) / 100 : 0;
+  const unit = currency === 'LYD' ? ' LYD' : '$';
+  const show = (cents: number) => `${Math.round(cents) / 100}$`;
 
   const hasOrder = !!(props.orderId || form.orderId?.trim());
   // Service selling prices do not move a funding account. Linked invoice/shipping
@@ -41,6 +74,8 @@ const CreateDebtDialog = (props: Props) => {
 
   const onSubmit = async (event: any) => {
     event.preventDefault();
+    // A debt that differs from the remaining is saved only after a second, deliberate click
+    if (difference !== 0 && !confirmDifference) return setConfirmDifference(true);
 
     try {
       setIsLoading(true);
@@ -99,6 +134,25 @@ const CreateDebtDialog = (props: Props) => {
 
         <p className="debt-dialog-section">Debt</p>
         <div className="row g-3">
+          {/* The type first: a purchase debt fills its amount from the order (owner 2026-11-30) */}
+          <div className="col-12">
+            <FormControl fullWidth required>
+              <InputLabel id="create-debt-type">اختار نوع الدين</InputLabel>
+              <Select
+                labelId="create-debt-type"
+                value={form.debtType || ''}
+                label={'اختار نوع الدين'}
+                name="debtType"
+                onChange={onChangeHandler}
+                dir="rtl"
+              >
+                <MenuItem dir="rtl" value={'invoice'}>دين لاجل تسديد فاتورة شراء</MenuItem>
+                <MenuItem dir="rtl" value={'receivedGoods'}>دين لاجل تسديد شحن</MenuItem>
+                <MenuItem dir="rtl" value={'general'}>دين خدمة — سعر البيع للعميل</MenuItem>
+              </Select>
+            </FormControl>
+          </div>
+
           <div className="col-sm-6 d-flex">
             <TextField
               fullWidth
@@ -109,6 +163,7 @@ const CreateDebtDialog = (props: Props) => {
               onWheel={(event: any) => event.target.blur()}
               required={true}
               label={'Amount'}
+              value={form.amount ?? ''}
               onChange={onChangeHandler}
             />
             <FormControl style={{ minWidth: '100px' }} required>
@@ -142,23 +197,21 @@ const CreateDebtDialog = (props: Props) => {
             </FormControl>
           </div>
 
-          <div className="col-12">
-            <FormControl fullWidth required>
-              <InputLabel id="create-debt-type">اختار نوع الدين</InputLabel>
-              <Select
-                labelId="create-debt-type"
-                value={form.debtType || ''}
-                label={'اختار نوع الدين'}
-                name="debtType"
-                onChange={onChangeHandler}
-                dir="rtl"
-              >
-                <MenuItem dir="rtl" value={'invoice'}>دين لاجل تسديد فاتورة شراء</MenuItem>
-                <MenuItem dir="rtl" value={'receivedGoods'}>دين لاجل تسديد شحن</MenuItem>
-                <MenuItem dir="rtl" value={'general'}>دين خدمة — سعر البيع للعميل</MenuItem>
-              </Select>
-            </FormControl>
-          </div>
+          {remaining && (
+            <div className="col-12" dir="rtl">
+              <Alert severity={difference > 0 ? 'error' : difference < 0 ? 'warning' : 'info'}>
+                <div>
+                  {remaining.gap > 0
+                    ? `الطلبية ${show(remaining.total)} · مدفوع ${show(remaining.paid)} · ديون مفتوحة ${show(remaining.debts)} · المتبقي ${show(remaining.gap)}`
+                    : `لا يوجد متبقٍ بلا دين على هذه الطلبية (المتبقي ${show(remaining.remaining)} · ديون مفتوحة ${show(remaining.debts)})`}
+                  {currency === 'LYD' && expected !== null && ` = ${expected} LYD بسعر ${remaining.rate}`}
+                </div>
+                {difference < 0 && <strong>أقل من المتبقي بـ {Math.abs(difference)}{unit}</strong>}
+                {difference > 0 && <strong>أكثر من المتبقي بـ {difference}{unit}</strong>}
+                {difference !== 0 && confirmDifference && <div>المبلغ لا يساوي المتبقي. راجعه، ثم اضغط «تأكيد رغم الفرق» للحفظ.</div>}
+              </Alert>
+            </div>
+          )}
 
           {needsSource && (
             <div className="col-12">
@@ -198,7 +251,7 @@ const CreateDebtDialog = (props: Props) => {
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
         <button type="button" className="debts-btn is-ghost" disabled={isLoading} onClick={closeDialog}>Cancel</button>
         <button type="submit" className="debts-btn is-primary" disabled={isLoading}>
-          {isLoading ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : 'Create debt'}
+          {isLoading ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : difference !== 0 && confirmDifference ? 'تأكيد رغم الفرق' : 'Create debt'}
         </button>
       </DialogActions>
     </form>

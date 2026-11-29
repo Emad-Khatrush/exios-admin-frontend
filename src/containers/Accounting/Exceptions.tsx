@@ -11,6 +11,8 @@ import FreeShippingReview from './FreeShippingReview';
 const SEVERITY: Record<string, { label: string; tone: any }> = {
   error: { label: 'خطأ', tone: 'danger' }, warn: { label: 'للمراجعة', tone: 'warn' }, info: { label: 'معلومة', tone: 'info' },
 };
+// Checks of orders that can also show the orders before the migration day
+const WITH_HISTORY = ['purchases', 'purchaseDebtGap'];
 const ORDER: Record<string, number> = { error: 0, warn: 1, info: 2 };
 const dayOf = (value: any) => (value ? (/^\d{4}-\d{2}(-\d{2})?$/.test(String(value)) ? String(value) : new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli' }).format(new Date(value))) : '');
 
@@ -65,10 +67,10 @@ const Exceptions = () => {
   };
   useEffect(() => { load(); }, []);
 
-  const checks = (data?.results || []).map((row: any) => row.key === 'purchases' && includeHistoricalPurchases && row.includingHistorical
+  const checks = (data?.results || []).map((row: any) => WITH_HISTORY.includes(row.key) && includeHistoricalPurchases && row.includingHistorical
     ? { ...row, ...row.includingHistorical } : row);
   const found = checks.filter((r: any) => r.key !== 'walletStatements' && r.count > 0).sort((a: any, b: any) => ORDER[a.severity] - ORDER[b.severity]);
-  const cards = checks.filter((r: any) => r.key !== 'walletStatements' && (r.count > 0 || (r.key === 'purchases' && r.includingHistorical?.count > 0)))
+  const cards = checks.filter((r: any) => r.key !== 'walletStatements' && (r.count > 0 || (WITH_HISTORY.includes(r.key) && r.includingHistorical?.count > 0)))
     .sort((a: any, b: any) => ORDER[a.severity] - ORDER[b.severity]);
   const clean = checks.filter((r: any) => r.key !== 'walletStatements' && r.count === 0);
   const walletCount = walletDifferenceCount ?? (data?.results || []).find((row: any) => row.key === 'walletStatements')?.count ?? 0;
@@ -103,14 +105,14 @@ const Exceptions = () => {
           title={<><Badge tone={SEVERITY[check.severity]?.tone}>{SEVERITY[check.severity]?.label}</Badge> {check.title} ({check.count})</>}
           subtitle={check.hint}
           actions={<>
-            {check.key === 'purchases' && check.migrationDay && <FormControlLabel
+            {WITH_HISTORY.includes(check.key) && check.migrationDay && <FormControlLabel
               control={<Checkbox size="small" checked={includeHistoricalPurchases} onChange={(_, checked) => setIncludeHistoricalPurchases(checked)} />}
               label="إظهار الطلبيات السابقة للترحيل أيضًا" />}
             {check.reviewedCount > 0 && <Button size="small" onClick={() => setShowReviewed(true)}>{check.reviewedCount} تمت مراجعتها</Button>}
             {check.link && <Button size="small" variant="outlined" onClick={() => navigate(check.link)}>فتح الشاشة</Button>}
           </>}
         >
-          {check.key === 'purchases' && check.migrationDay && <p className="acc-muted mx-3 mt-2">
+          {WITH_HISTORY.includes(check.key) && check.migrationDay && <p className="acc-muted mx-3 mt-2">
             {includeHistoricalPurchases ? 'تُعرض الطلبيات بجميع تواريخها.' : <>تُعرض الطلبيات بعد تاريخ الترحيل <Ltr>{check.migrationDay}</Ltr> فقط.</>}
             {!check.count && ' لا توجد طلبيات ضمن هذا النطاق.'}
           </p>}
@@ -122,7 +124,7 @@ const Exceptions = () => {
               rowKey={(_: any, index: number) => String(index)}
               caption={check.count > check.items.length ? `تُعرض أول ${check.items.length} من ${check.count}.` : undefined}
               columns={[
-                ...(check.key === 'purchases' ? [{ key: 'date', header: 'تاريخ الطلبية', render: (row: any) => <Ltr>{row.day || '—'}</Ltr> }] : []),
+                ...(WITH_HISTORY.includes(check.key) ? [{ key: 'date', header: 'تاريخ الطلبية', render: (row: any) => <Ltr>{row.day || '—'}</Ltr> }] : []),
                 { key: 'label', header: 'البند', render: (row: any) => <Open to={row.url}>{row.label}</Open> },
                 { key: 'note', header: '', hideOnMobile: true, render: (row: any) => (row.note ? <span className="acc-muted">{row.note}</span> : row.day ? <Ltr>{dayOf(row.day)}</Ltr> : null) },
                 {
