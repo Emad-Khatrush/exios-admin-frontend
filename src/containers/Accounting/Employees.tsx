@@ -10,6 +10,7 @@ import { currentRound, HandoverReceipt, SettlementStatement } from './CustodyPap
 import EmployeeDirectory from './EmployeeDirectory';
 import { useAccountingAccess } from './useAccountingAccess';
 import DayField from './DayField';
+import { salaryAdvanceOf } from './salaryAdvance';
 // Custody (عهدة): money given to a staff member to spend for the company, settled by the expenses
 // they pay from it (the Expenses screen, "from my custody", or recorded here by the accountant) or returned. Loan (سلفة): money lent
 // to them, taken back from their salary or returned. Kept apart, per employee, each in its own
@@ -129,8 +130,13 @@ const Employees = () => {
   }, [salaryEmployeeId, salaryMonth, salaryCurrency, salaryDay, salaryRate, commissionPayment]);
   const salaryDecimals = currencies.find(c => c.code === salaryCurrency)?.decimals ?? 2;
   const salaryGross = Number((commissionPayment ? Number(salary?.commissionAmount === '' ? salaryPreview?.availableAmount || 0 : salary?.commissionAmount || 0) : Number(salary?.baseSalary || 0) - Number(salaryPreview?.salaryDeduction || 0)).toFixed(salaryDecimals));
-  const salaryNet = Number((salaryGross - (commissionPayment ? 0 : Number(salary?.advanceDeduction || 0))).toFixed(salaryDecimals));
-  const openSalary = (employee: any, paymentKind: 'salary' | 'commission' = 'salary') => {
+  // The loan taken back: the whole loan in the salary's currency (up to the salary) unless typed
+  // (worked out outside: one more branch here overflows the hooks lint's path count)
+  const advance = salaryAdvanceOf(salary, commissionPayment, salaryCurrency, salaryGross, salaryDecimals);
+  const salaryNet = Number((salaryGross - advance).toFixed(salaryDecimals));
+  const openSalary = (picked: any, paymentKind: 'salary' | 'commission' = 'salary') => {
+    // Opened from the statement the employee has no balances: the list's row carries the loan
+    const employee = employees.find((row) => String(row._id) === String(picked._id)) || picked;
     setMessage(null);
     key.current = newKey();
     setSalaryPreview(null); setSalaryPreviewError('');
@@ -138,7 +144,7 @@ const Employees = () => {
     setSalary({ employee, paymentKind, paymentCurrency, commissionAmount: '', closeCommissions: false, commissionCloseReason: 'تسوية نهائية للعمولة وإلغاء المتبقي', month: today().slice(0, 7), day: today(),
       // An office that is not one of the accounting offices (an old city name) is left for the user to pick
       office: offices.some((o) => o.isActive && o.code === employee.office) ? employee.office : '',
-      paidFromAccountId: cashAccounts.find(a => (a.currency || 'USD') === paymentCurrency)?._id || '', baseSalary: employee.baseSalary || '', advanceDeduction: '', rate: '' });
+      paidFromAccountId: cashAccounts.find(a => (a.currency || 'USD') === paymentCurrency)?._id || '', baseSalary: employee.baseSalary || '', advanceDeduction: undefined, rate: '' });
     // A commission is paid by the month it was earned in: open on the oldest month still unpaid,
     // and keep the months that have some, to say where to look when the chosen one has none
     if (paymentKind === 'commission') {
@@ -169,7 +175,8 @@ const Employees = () => {
   };
   const spendHeld = spend ? held(spend.employee.custody, spend.currency) : 0;
   const name = (row: any) => `${row.firstName || ''} ${row.lastName || ''}`.trim();
-  const visible = (kind: Kind) => employees.filter((row) => row.hasLogin && row.isActive !== false && (!filters.onlyHolding || holds(row[kind]))
+  // Every current employee, with a login or added by hand (owner 2026-11-29)
+  const visible = (kind: Kind) => employees.filter((row) => row.isActive !== false && (!filters.onlyHolding || holds(row[kind]))
     && (!filters.search || name(row).toLowerCase().includes(filters.search.toLowerCase()) || String(row.customerId || '').toLowerCase().includes(filters.search.toLowerCase())));
   const shownSalaries = salaries.filter((row) => (!filters.salaryMonth || row.month === filters.salaryMonth) && (!filters.salaryEmployee || String(row.employeeId?._id) === filters.salaryEmployee));
   const total = (kind: Kind) => Object.fromEntries(CURRENCIES.map((c) => [c, employees.reduce((sum, row) => sum + held(row[kind], c), 0)]));
@@ -206,7 +213,7 @@ const Employees = () => {
     <>
       <PageHeader title="الموظفون والرواتب" subtitle="العهدة تُصرف على مصاريف الشركة أو تُرجع. السلفة تُخصم من الراتب أو تُرجع. كل منهما محفوظ لكل موظف بعملته: ما أُعطي بالدينار يُقفل بالدينار، بلا فرق صرف." actions={<Open to="/accounting/financial-operations?kind=salary_accrual">مستحقات الرواتب والعمولات</Open>} />
       {message && <Alert severity={message.type} className="mb-3" onClose={() => setMessage(null)}>{message.text}</Alert>}
-      {access.can('payroll') && <EmployeeDirectory employees={employees} onReload={load} onPay={openSalary} />}
+      {access.can('payroll') && <EmployeeDirectory employees={employees} onReload={load} onPay={openSalary} onReport={openReport} />}
 
       <FilterBar>
         <TextField size="small" placeholder="بحث باسم الموظف أو رمزه" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
@@ -408,9 +415,9 @@ const Employees = () => {
             </> : <>
             <TextField type="number" label={`الراتب الأساسي (${salary.employee.salaryCurrency || 'USD'})`} value={salary.baseSalary} onChange={(e) => setSalary({ ...salary, baseSalary: e.target.value })} fullWidth className="mt-3" />
             <TextField label={`المبلغ الذي سيُصرف بعد الخصم (${salaryCurrency})`} value={salaryPreview ? salaryNet : ''} InputProps={{ readOnly: true }} fullWidth className="mt-3" />
-            {salaryPreview && <Alert severity="info" className="mt-3">الراتب الأساسي − الخصومات ({salaryPreview.salaryDeduction}) = {salaryGross} {salaryCurrency}. الصافي بعد خصم السلفة: {salaryNet}. العمولات تُصرف بشكل مستقل.</Alert>}
-            <TextField type="number" label="خصم من السلفة" value={salary.advanceDeduction} onChange={(e) => setSalary({ ...salary, advanceDeduction: e.target.value })} fullWidth className="mt-3"
-              helperText={<>عليه سلفة <Balances value={salary.employee.loan} />. يُخصم من السلفة بعملة الخزينة فقط (العهدة لا تُخصم من الراتب)</>} />
+            {salaryPreview && <Alert severity="info" className="mt-3">الراتب الأساسي − الخصومات ({salaryPreview.salaryDeduction}) − السلفة ({advance}) = الصافي {salaryNet} {salaryCurrency}. العمولات تُصرف بشكل مستقل.</Alert>}
+            <TextField type="number" label="خصم من السلفة" value={salary.advanceDeduction !== undefined ? salary.advanceDeduction : advance || ''} onChange={(e) => setSalary({ ...salary, advanceDeduction: e.target.value })} fullWidth className="mt-3"
+              helperText={<>عليه سلفة <Balances value={salary.employee.loan} />. {salary.advanceDeduction === undefined && advance > 0 ? 'كُتبت سلفته تلقائيًا؛ عدّلها إن أردت. ' : ''}يُخصم من السلفة بعملة الراتب فقط (العهدة لا تُخصم من الراتب)</>} />
             </>}
             {crossSalary && <TextField type="number" label={`المبلغ الذي خرج من ${salaryCash.name} (${salaryCash.currency || 'USD'})`} value={salary.paidAmount || ''}
               onChange={(e) => setSalary({ ...salary, paidAmount: e.target.value })} fullWidth className="mt-3" inputProps={{ min: 0, step: 'any' }}
@@ -422,14 +429,14 @@ const Employees = () => {
         )}
         <DialogActions>
           <Button disabled={posting} onClick={() => setSalary(null)}>إلغاء</Button>
-          <Button variant="contained" disabled={!!payBlocked ||posting || !salaryPreview || !!salaryPreviewError || !salary?.office || !salary?.paidFromAccountId || !Number.isFinite(salaryGross) || !(salaryGross > 0) || (commissionPayment ? salaryGross > Number(salaryPreview?.availableAmount || 0) || (salary?.closeCommissions && !salary?.commissionCloseReason?.trim()) : (crossSalary && !(Number(salary?.paidAmount) > 0)) || Number(salary?.advanceDeduction || 0) > salaryGross)} onClick={() => submit('salaries', {
+          <Button variant="contained" disabled={!!payBlocked ||posting || !salaryPreview || !!salaryPreviewError || !salary?.office || !salary?.paidFromAccountId || !Number.isFinite(salaryGross) || !(salaryGross > 0) || (commissionPayment ? salaryGross > Number(salaryPreview?.availableAmount || 0) || (salary?.closeCommissions && !salary?.commissionCloseReason?.trim()) : (crossSalary && !(Number(salary?.paidAmount) > 0)) || advance > salaryGross)} onClick={() => submit('salaries', {
             employeeId: salary.employee._id, month: salary.month, day: salary.day, office: salary.office, paidFromAccountId: salary.paidFromAccountId,
             transactionReference: commissionPayment ? undefined : salary.transactionReference?.trim() || undefined,
             paidAmount: crossSalary ? Number(salary.paidAmount) : undefined,
             paymentKind: commissionPayment ? 'commission' : 'salary', grossAmount: commissionPayment ? salaryGross : undefined,
             expectedCommissionPreview: commissionPayment ? salaryPreview.fingerprint : undefined,
             closeCommissions: commissionPayment && !!salary.closeCommissions, commissionCloseReason: commissionPayment ? salary.commissionCloseReason : undefined,
-            structuredSalary: true, baseSalary: Number(salary.baseSalary), expectedNetAmount: salaryNet, advanceDeduction: commissionPayment ? 0 : Number(salary.advanceDeduction) || 0, rate: Number(salary.rate) || undefined,
+            structuredSalary: true, baseSalary: Number(salary.baseSalary), expectedNetAmount: salaryNet, advanceDeduction: commissionPayment ? 0 : advance, rate: Number(salary.rate) || undefined,
           }, () => setSalary(null))}>{commissionPayment ? 'تأكيد صرف العمولة' : 'تأكيد صرف الراتب'}</Button>
         </DialogActions>
       </Dialog>

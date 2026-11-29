@@ -125,6 +125,7 @@
   }
 
   &__plus { font-weight: 500; color: var(--iv-muted); }
+  &__fee { font-weight: 400; font-size: 0.85em; color: var(--iv-muted); white-space: nowrap; }
 
   &__table {
     width: 100%;

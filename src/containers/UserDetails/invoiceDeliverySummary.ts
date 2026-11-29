@@ -76,3 +76,51 @@ export const invoicePoints = (invoice: MoneyInvoice & { pointsUsd?: number }) =>
   const total = !invoice.isCanceled && money.hasCancellation ? money.totalAfter : Number(invoice.total || 0);
   return { usd, points: Math.round(usd * POINTS_PER_USD), before: round2(total + usd), after: round2(total) };
 };
+
+// The fees a package paid with its delivery (transport to another office, customs clearance), apart
+// from its shipping. A dollar fee, or a dinar fee paid in dollars, is inside the row's cost; a dinar
+// fee paid from the dinar wallet is not (it is in the invoice's amountLYD). `shipping` is before
+// the loyalty points, as the Cost column shows it. Older rows without the fee's dollar value find it
+// from weight × price.
+const FEE_LABELS: [string, string][] = [['domesticFee', 'نقل داخلي / Transport'], ['customsFee', 'تخليص جمركي / Customs']];
+export type PackageFee = { field: string; label: string; amount: number; currency: string; paidUSD?: number };
+export const packageFees = (row: any) => {
+  const before = round2(Number(row?.cost || 0) + Math.max(Number(row?.pointsUsd) || 0, 0));
+  const present = FEE_LABELS.filter(([field]) => Number(row?.[field]?.amount) > 0);
+  const inCost = (f: any) => f.currency !== 'LYD' || f.paidIn === 'USD';
+  // The dollars a fee inside the cost took, when known
+  const savedUsd = (f: any) => (f.currency !== 'LYD' ? Number(f.amount) : Number(f.usd) > 0 ? Number(f.usd) : undefined);
+  const known = present.map(([field]) => row[field]).filter((f) => inCost(f) && savedUsd(f) !== undefined)
+    .reduce((s, f) => s + Number(savedUsd(f)), 0);
+  // A dinar fee paid in dollars without its saved dollar value: what the cost has above the shipping
+  const weightPrice = round2(Number(row?.weight?.total || 0) * Number(row?.exiosPrice || 0));
+  const derived = Number(row?.exiosPrice) > 0 ? Math.max(0, round2(before - weightPrice - known)) : 0;
+  let feesUSD = 0;
+  let feesLYD = 0;
+  const fees: PackageFee[] = present.map(([field, label]) => {
+    const f = row[field];
+    const currency = f.currency === 'LYD' ? 'LYD' : 'USD';
+    const item: PackageFee = { field, label, amount: Number(f.amount), currency };
+    if (currency === 'USD') feesUSD += Number(f.amount);
+    else if (f.paidIn === 'USD') {
+      item.paidUSD = round2(savedUsd(f) ?? derived);
+      feesUSD += item.paidUSD;
+    } else feesLYD += Number(f.amount);
+    return item;
+  });
+  feesUSD = round2(feesUSD);
+  return { shipping: round2(before - feesUSD), feesUSD, feesLYD: round2(feesLYD), fees };
+};
+
+// The fees of a delivery invoice's packages still delivered (all of them on a cancelled invoice)
+export const invoiceFees = (invoice: { isCanceled?: boolean; list?: any[] }) => {
+  const rows = invoice.list || [];
+  const kept = invoice.isCanceled ? rows : rows.filter(row => !row.canceledAt);
+  const sums = kept.map(packageFees).reduce((s, p) => ({ shipping: s.shipping + p.shipping, feesUSD: s.feesUSD + p.feesUSD, feesLYD: s.feesLYD + p.feesLYD }), { shipping: 0, feesUSD: 0, feesLYD: 0 });
+  return { shipping: round2(sums.shipping), feesUSD: round2(sums.feesUSD), feesLYD: round2(sums.feesLYD), hasFees: kept.some(row => packageFees(row).fees.length > 0) };
+};
+
+// The fees of one invoice line in one short text, e.g. "Includes تخليص جمركي / Customs 5 USD"
+export const packageFeesText = (row: any) => packageFees(row).fees
+  .map((fee) => `${fee.label} ${round2(fee.amount)} ${fee.currency}${fee.paidUSD !== undefined ? ` (${fee.paidUSD} USD)` : ''}`)
+  .join(' · ');

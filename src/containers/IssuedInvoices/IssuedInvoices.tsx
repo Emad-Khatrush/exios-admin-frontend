@@ -14,7 +14,7 @@ import './IssuedInvoices.scss';
 import Card from '../../components/Card/Card';
 import { User } from '../../models';
 import InvoicePDFPreview from '../UserDetails/InvoicePDFPreview';
-import { POINTS_PER_USD, invoiceMoney, invoicePoints, packageRefund } from '../UserDetails/invoiceDeliverySummary';
+import { POINTS_PER_USD, invoiceMoney, invoicePoints, packageFeesText, packageRefund } from '../UserDetails/invoiceDeliverySummary';
 import LocalizationProvider from '@mui/lab/LocalizationProvider';
 import DatePicker from '@mui/lab/DatePicker';
 import AdapterDateFns from '@mui/lab/AdapterDateFns';
@@ -176,6 +176,7 @@ const DailyInvoices = () => {
                         <div key={pkg._id || index} className="package-item">
                           <div className="package-details">
                             <p style={pkg.canceledAt ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>Tracking: {pkg.trackingNumber || 'N/A'} · {pkg.cost ?? 0} {invoice.currency}</p>
+                            {packageFeesText(pkg) && <p>رسوم: {packageFeesText(pkg)}</p>}
                             {pkg.canceledAt && (() => { const back = packageRefund(invoice, pkg); return <p>Cancelled · refunded {back.USD} $, {back.LYD} LYD</p>; })()}
                             <p>Measure: {measureValue} {measureUnit}</p>
                             {pkg.boxesCount && <p>Boxes Count: {pkg.boxesCount}</p>}

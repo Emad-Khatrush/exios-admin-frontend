@@ -14,7 +14,7 @@ import './CashflowUser.scss';
 import './UserInvoices.scss';
 import { User } from '../../models';
 import { formatMoney } from './statementUtils';
-import { POINTS_PER_USD, invoiceDeliverySummary, invoiceMoney, invoicePoints, packageRefund } from './invoiceDeliverySummary';
+import { POINTS_PER_USD, invoiceDeliverySummary, invoiceMoney, invoicePoints, packageFeesText, packageRefund } from './invoiceDeliverySummary';
 
 const pointsCount = (usd: number) => Math.round(usd * POINTS_PER_USD).toLocaleString('en-US');
 
@@ -254,6 +254,7 @@ const UserInvoices = ({ customerId, onInvoiceCanceled }: Props) => {
                           {pkg.boxesCount && pkg.boxesCount !== '-' ? `, ${pkg.boxesCount} boxes` : ''}
                         </span>
                         <span className="invoice-card__pkg-cost">{formatMoney(pkg.cost || 0, invoice.currency)}</span>
+                        {packageFeesText(pkg) && <span className="invoice-card__pkg-meta">رسوم: {packageFeesText(pkg)}</span>}
                       </li>
                     ))}
                   </ul>

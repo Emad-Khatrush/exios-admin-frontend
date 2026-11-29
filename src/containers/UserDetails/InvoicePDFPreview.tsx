@@ -3,7 +3,7 @@
 import { forwardRef } from 'react';
 import moment from 'moment';
 import { User } from '../../models';
-import { POINTS_PER_USD, invoiceDeliverySummary, invoiceMoney, invoicePoints, packageRefund } from './invoiceDeliverySummary';
+import { POINTS_PER_USD, invoiceDeliverySummary, invoiceFees, invoiceMoney, invoicePoints, packageFees, packageRefund } from './invoiceDeliverySummary';
 // @ts-ignore
 import './InvoicePDFPreview.scss';
 
@@ -50,6 +50,8 @@ const InvoicePDFPreview = forwardRef<HTMLDivElement, Props>(({ invoice }, ref) =
   const fullName = `${invoice.customer?.firstName || ''} ${invoice.customer?.lastName || ''}`.trim();
   const delivery = invoiceDeliverySummary(invoice);
   const points = invoicePoints(invoice);
+  // The transport and customs fees paid with the delivery, shown apart from the shipping
+  const fees = invoiceFees(invoice);
   const pointsCount = (usd: number) => Math.round(usd * POINTS_PER_USD).toLocaleString('en-US');
 
   return (
@@ -115,7 +117,14 @@ const InvoicePDFPreview = forwardRef<HTMLDivElement, Props>(({ invoice }, ref) =
                 </td>
                 <td className="is-num">{item.weight?.total ?? '-'} {item.weight?.measureUnit || ''}</td>
                 <td className="is-num">{item.boxesCount || '-'}</td>
-                <td className="is-num invoice-doc__strong">{money(Number(item.cost || 0) + Math.max(Number(item.pointsUsd) || 0, 0))} {invoice.currency}</td>
+                <td className="is-num invoice-doc__strong">
+                  {money(packageFees(item).shipping)} {invoice.currency}
+                  {packageFees(item).fees.map((fee) => (
+                    <div key={fee.field} className="invoice-doc__fee">
+                      + {fee.label}: {money(fee.amount)} {fee.currency}{fee.paidUSD !== undefined ? ` (${money(fee.paidUSD)} USD)` : ''}
+                    </div>
+                  ))}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -141,9 +150,12 @@ const InvoicePDFPreview = forwardRef<HTMLDivElement, Props>(({ invoice }, ref) =
           {partlyCanceled && <div><dt>Cancelled</dt><dd>− {money(sums.canceledTotal)} {invoice.currency}</dd></div>}
           {partlyCanceled && sums.paidUSD > 0 && <div><dt>Refunded USD</dt><dd>{money(sums.refundedUSD)} USD</dd></div>}
           {partlyCanceled && sums.paidLYD > 0 && <div><dt>Refunded LYD</dt><dd>{money(sums.refundedLYD)} LYD</dd></div>}
+          {fees.hasFees && <div><dt>Shipping / الشحن</dt><dd>{money(fees.shipping)} {invoice.currency}</dd></div>}
+          {fees.feesUSD > 0 && <div><dt>Fees / الرسوم</dt><dd>{money(fees.feesUSD)} {invoice.currency}</dd></div>}
           {points.usd > 0 && <div><dt>Subtotal</dt><dd>{money(points.before)} {invoice.currency}</dd></div>}
           {points.usd > 0 && <div><dt>Points ({pointsCount(points.usd)})</dt><dd>− {money(points.usd)} {invoice.currency}</dd></div>}
           <div className="is-total"><dt>Total</dt><dd>{money(partlyCanceled ? sums.totalAfter : invoice.total)} {invoice.currency}</dd></div>
+          {fees.feesLYD > 0 && <div className="is-total"><dt>Fees in LYD / رسوم بالدينار</dt><dd>{money(fees.feesLYD)} LYD</dd></div>}
           {partlyCanceled && <div className="is-total"><dt>Paid / المدفوع</dt><dd>{[paidUSD > 0 || !paidLYD ? `${money(paidUSD)} USD` : '', paidLYD > 0 ? `${money(paidLYD)} LYD` : ''].filter(Boolean).join(' + ')}</dd></div>}
           {invoice.partialDelivery && <div className="is-total"><dt>Remaining / المتبقي</dt><dd>{money(invoice.settlement?.remainingUSD || 0)} USD</dd></div>}
         </dl>

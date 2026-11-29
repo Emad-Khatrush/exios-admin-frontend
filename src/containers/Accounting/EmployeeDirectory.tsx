@@ -2,10 +2,21 @@ import { useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { acc, errorText } from './accountingApi';
 import { useAccountingData } from './useAccountingData';
-import { Amount, DataTable, FilterBar, Ltr, Open, Panel, Sub } from './ui';
+import { Amount, Badge, DataTable, FilterBar, Ltr, Open, Panel, Sub } from './ui';
 import { today } from './shared';
 import DayField from './DayField';
-export default function EmployeeDirectory({ employees, onReload, onPay }: { employees: any[], onReload: () => Promise<void>, onPay: (row: any, paymentKind?: 'salary' | 'commission') => void }) {
+// A movement of custody or loan, in words
+const MOVEMENT_TEXT: Record<string, { label: string; tone: 'ok' | 'warn' | 'info' | 'muted' }> = {
+  given: { label: 'تسليم', tone: 'info' }, spent: { label: 'مصروف', tone: 'warn' }, returned: { label: 'إرجاع', tone: 'ok' },
+  deducted: { label: 'خصم من الراتب', tone: 'ok' }, canceled: { label: 'إلغاء', tone: 'muted' }, other: { label: 'أخرى', tone: 'muted' },
+};
+// Amounts by currency ({ USD: 250, LYD: 760 }) one beside the other, or a dash
+const ByCurrency = ({ value }: { value?: Record<string, number> }) => {
+  const shown = Object.entries(value || {}).filter(([, amount]) => Math.abs(Number(amount)) > 0.0001);
+  if (!shown.length) return <span className="acc-muted">-</span>;
+  return <>{shown.map(([currency, amount], i) => <span key={currency}>{i > 0 && ' · '}<Amount value={Number(amount)} currency={currency} /></span>)}</>;
+};
+export default function EmployeeDirectory({ employees, onReload, onPay, onReport }: { employees: any[], onReload: () => Promise<void>, onPay: (row: any, paymentKind?: 'salary' | 'commission') => void, onReport: (row: any, kind: 'custody' | 'loan') => void }) {
   const { currencies, offices } = useAccountingData();
   const [form, setForm] = useState<any>(null);
   const [detail, setDetail] = useState<any>(null);
@@ -19,7 +30,12 @@ export default function EmployeeDirectory({ employees, onReload, onPay }: { empl
   const name = (e: any) => `${e.firstName || ''} ${e.lastName || ''}`.trim();
   const openDetail = async (row: any) => {
     setError(''); setDetail({ employee: row, loading: true });
-    try { const r = await acc.get(`employees/${row._id}`); setDetail(r.data); }
+    try {
+      // The statement with its custody and loan movements (owner 2026-11-29)
+      const [r, custody, loan] = await Promise.all([acc.get(`employees/${row._id}`),
+        acc.get(`employees/${row._id}/movements`, { kind: 'custody' }).catch(() => null), acc.get(`employees/${row._id}/movements`, { kind: 'loan' }).catch(() => null)]);
+      setDetail({ ...r.data, movements: { custody: custody?.data, loan: loan?.data } });
+    }
     catch (e) { setDetail(null); setError(errorText(e)); }
   };
   const run = async (fn: () => Promise<any>, done: () => void) => {
@@ -35,6 +51,30 @@ export default function EmployeeDirectory({ employees, onReload, onPay }: { empl
     const sums: Record<string, number> = {};
     for (const r of detail?.adjustments || []) if (!r.isCanceled && r.kind === kind) sums[r.currency] = (sums[r.currency] || 0) + r.amount;
     return Object.entries(sums).map(([currency, amount]) => <span key={currency} className="me-2"><Amount value={amount} currency={currency} /></span>);
+  };
+  // The statement's cards: what the employee holds now and what is still owed either way
+  const balancesRow = detail && employees.find((e) => String(e._id) === String(detail.employee?._id));
+  const sumBy = (rows: any[], amountOf: (r: any) => number) => {
+    const sums: Record<string, number> = {};
+    for (const r of rows) sums[r.currency] = (sums[r.currency] || 0) + amountOf(r);
+    return sums;
+  };
+  const live = (detail?.adjustments || []).filter((r: any) => !r.isCanceled);
+  const pendingDeductions = sumBy(live.filter((r: any) => r.kind === 'deduction' && !r.salaryId), (r) => r.amount);
+  const commissionOwed = sumBy(live.filter((r: any) => r.kind === 'commission' && r.remainingAmount > 0), (r) => r.remainingAmount);
+  const movementsTable = (kind: 'custody' | 'loan') => {
+    const data = detail?.movements?.[kind];
+    return <Panel flush title={<>{kind === 'loan' ? 'السلفة' : 'العهدة'} <Sub>الرصيد <ByCurrency value={data?.balance} /></Sub></>}
+      subtitle={data ? <>سُلِّم <ByCurrency value={data.given} /> · {kind === 'loan' ? 'خُصم أو أُرجع' : 'صُرف أو أُرجع'} <ByCurrency value={data.used} /></> : 'تعذر تحميل الحركات'}
+      actions={balancesRow && <Button size="small" onClick={() => onReport(balancesRow, kind)}>التقرير والطباعة</Button>}>
+      <DataTable dense rows={data?.movements || []} rowKey={(r: any) => `${r.entryId}-${r.currency}`} rowTone={(r: any) => (r.canceled ? 'canceled' : undefined)}
+        empty={{ title: kind === 'loan' ? 'لا سلف' : 'لا عهد' }} columns={[
+          { key: 'day', header: 'التاريخ', width: 110, render: (r: any) => <><Ltr>{r.day}</Ltr><Sub><Ltr>{r.number}</Ltr></Sub></> },
+          { key: 'kind', header: 'النوع', render: (r: any) => <Badge tone={MOVEMENT_TEXT[r.kind]?.tone || 'muted'}>{MOVEMENT_TEXT[r.kind]?.label || r.kind}</Badge> },
+          { key: 'description', header: 'البيان', render: (r: any) => r.detail || r.description },
+          { key: 'amount', header: 'المبلغ', numeric: true, render: (r: any) => <Amount value={r.amount} currency={r.currency} /> },
+        ]} />
+    </Panel>;
   };
   return <>
     {error && <Alert severity="error" onClose={() => setError('')} className="mb-2">{error}</Alert>}
@@ -76,13 +116,21 @@ export default function EmployeeDirectory({ employees, onReload, onPay }: { empl
       <DialogTitle>بيان الموظف · {detail && name(detail.employee)}</DialogTitle>
       <DialogContent>{detail?.loading ? <p>جارٍ تحميل البيان…</p> : detail && <>
         {error && <Alert severity="error">{error}</Alert>}
-        <Stack direction="row" sx={{ gap: 3, flexWrap: 'wrap', mb: 2 }}><div>الراتب الأساسي<br /><Amount value={detail.employee.baseSalary || 0} currency={detail.employee.salaryCurrency} /></div><div>إجمالي العمولات<br />{totals('commission')}</div><div>إجمالي الخصومات<br />{totals('deduction')}</div></Stack>
-        <Typography variant="body2" color="text.secondary">الإجماليات تشمل جميع الأشهر، وتعرض كل عملة منفصلة. تُصرف العمولات مستقلة عن الراتب بالدولار أو بالدينار، مع حفظ مبلغ الاستحقاق الأصلي وسعر التحويل. يمكن صرفها جزئيًا وعلى دفعات.</Typography>
+        <div className="acc-stats mb-2">
+          <div className="acc-stat"><div className="acc-stat__label">الراتب الأساسي</div><div className="acc-stat__value"><Amount value={detail.employee.baseSalary || 0} currency={detail.employee.salaryCurrency || 'USD'} /></div></div>
+          <div className="acc-stat"><div className="acc-stat__label">السلفة الحالية</div><div className="acc-stat__value"><ByCurrency value={balancesRow?.loan} /></div></div>
+          <div className="acc-stat"><div className="acc-stat__label">العهدة الحالية</div><div className="acc-stat__value"><ByCurrency value={balancesRow?.custody} /></div></div>
+          <div className="acc-stat"><div className="acc-stat__label">الخصومات المعلقة</div><div className="acc-stat__value"><ByCurrency value={pendingDeductions} /></div></div>
+          <div className="acc-stat acc-stat--accent"><div className="acc-stat__label">العمولة المستحقة الآن</div><div className="acc-stat__value"><ByCurrency value={commissionOwed} /></div></div>
+        </div>
+        <Typography variant="body2" color="text.secondary">الخصومات المعلقة: لم تُخصم بعد من راتب مصروف. العمولة المستحقة: ما بقي له من عمولات غير مصروفة. إجمالي كل الأشهر: عمولات {totals('commission')} · خصومات {totals('deduction')}. تُصرف العمولات مستقلة عن الراتب بالدولار أو بالدينار، مع حفظ مبلغ الاستحقاق الأصلي وسعر التحويل. يمكن صرفها جزئيًا وعلى دفعات.</Typography>
         {detail.employee.isActive !== false && <Stack direction="row" sx={{ gap: 1, my: 2 }}>
           {['commission', 'deduction'].map(kind => <Button key={kind} variant="outlined" onClick={() => { setError(''); setAdjustment({ kind, day: today(), month: today().slice(0, 7), currency: detail.employee.salaryCurrency, amount: '', reason: '' }); }}>{kind === 'commission' ? 'إضافة عمولة' : 'إضافة خصم'}</Button>)}
           <Button onClick={() => { onPay(detail.employee); setDetail(null); }}>صرف راتب أساسي</Button>
           <Button onClick={() => { onPay(detail.employee, 'commission'); setDetail(null); }}>صرف عمولة</Button>
         </Stack>}
+        <Typography fontWeight={700} sx={{ mt: 2, mb: 1 }}>السلف والعهد</Typography>
+        <div className="acc-grid-2">{movementsTable('loan')}{movementsTable('custody')}</div>
         <Typography fontWeight={700} sx={{ mt: 2 }}>العمولات والخصومات</Typography>
         <DataTable rows={detail.adjustments || []} rowKey={(r: any) => r._id} empty={{ title: 'لا عمولات أو خصومات' }} columns={[
           { key: 'day', header: 'التاريخ', render: (r: any) => <Ltr>{r.day}</Ltr> },
