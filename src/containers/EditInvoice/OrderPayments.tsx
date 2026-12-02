@@ -77,8 +77,8 @@ const Balance = ({ title, total, paid, points = 0, lydWithoutRate, empty, note, 
       </div>
       {writeOffs.map((w) => (
         <span key={w._id} className="op-stat__warn" dir="rtl">
-          شُطب {usd(w.usd)} ({w.number} · {w.day}): {w.reason}
-          {onCancelWriteOff && <button type="button" className="op-stat__undo" onClick={() => onCancelWriteOff(w)}>إلغاء الشطب</button>}
+          شُطب {usd(w.usd)} ({w.fromDebt ? 'متبقي فاتورة تسليم' : w.number} · {w.day}): {w.reason}
+          {onCancelWriteOff && !w.fromDebt && <button type="button" className="op-stat__undo" onClick={() => onCancelWriteOff(w)}>إلغاء الشطب</button>}
         </span>
       ))}
       {total > 0 ? (
