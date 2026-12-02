@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, FormControlLabel, MenuItem, TextField, Tooltip } from '@mui/material';
-import { CheckCheck, Link2, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react';
+import { CheckCheck, Combine, Link2, Plus, RotateCcw, Split, Trash2, TriangleAlert } from 'lucide-react';
 import { LIBYAN_CITIES } from '../../components/InvoiceForm/constants';
 import { BatchEdit } from './api';
 import RowImages from './RowImages';
 import ImageViewer from './ImageViewer';
 import { viewerItems } from './viewer';
 import { PhotoTarget } from './api';
-import { decisionsOf, groupState, missingPhotos, rowsOf, UNKNOWN_CUSTOMER_ID } from './reviewRules';
+import { decisionsOf, groupState, missingPhotos, officeOfCity, rowsOf, splitState, UNKNOWN_CUSTOMER_ID } from './reviewRules';
 import { ImportBatch, ImportGroup, ImportRow, Method } from './types';
 
 const METHODS: Record<Method, string> = { air: 'جوي', sea: 'بحري', unknown: 'غير معروف' };
@@ -71,6 +71,8 @@ const GroupDetail = ({ batch, group, offices, onEdit, onUpload, onDeleteImage, o
   }, true);
 
   const blocked = rows.filter((r) => r.blocked && !r.ignored);
+  const split = splitState(group, batch);
+  const setSeparate = (separate: boolean) => onEdit({ split: [{ baseKey: group.baseKey || group.key, separate }] }, true);
 
   return (
     <section className="si-detail" aria-label={`طلبية ${group.customerId}`}>
@@ -89,6 +91,24 @@ const GroupDetail = ({ batch, group, offices, onEdit, onUpload, onDeleteImage, o
       </header>
 
       {group.error && <Alert severity="error">{group.error}</Alert>}
+
+      {/* One order per package for a customer who wants them apart (owner 2026-12-02) */}
+      {(split.canSplit || group.separated) && (
+        <div className={`si-split-note${group.separated ? ' is-apart' : ''}`}>
+          <p>
+            {group.separated
+              ? <>طلبية منفصلة: طرود هذا العميل في هذا اليوم تُنشأ <b>{split.parts}</b> طلبيات، كل طرد وحده.</>
+              : <>طرود هذا العميل في هذا اليوم تُنشأ في طلبية واحدة.</>}
+          </p>
+          {group.separated
+            ? <Button size="small" variant="outlined" startIcon={<Combine size={15} />} disabled={!split.canMerge} onClick={() => setSeparate(false)}>
+                ادمجها في طلبية واحدة
+              </Button>
+            : <Button size="small" variant="outlined" startIcon={<Split size={15} />} onClick={() => setSeparate(true)}>
+                افصلها: طلبية لكل طرد
+              </Button>}
+        </div>
+      )}
 
       {!!suggested.length && (
         <div className="si-decide">
@@ -121,7 +141,7 @@ const GroupDetail = ({ batch, group, offices, onEdit, onUpload, onDeleteImage, o
 
       <div className="si-grid3">
         <TextField select label="مدينة الاستلام" value={LIBYAN_CITIES.includes(group.city) ? group.city : ''} disabled={created}
-          onChange={(e) => editGroup({ city: e.target.value, office: e.target.value === 'بنغازي' ? 'benghazi' : group.office })}
+          onChange={(e) => editGroup({ city: e.target.value, office: officeOfCity(e.target.value) })}
           helperText={group.cityDefaulted ? 'لا كود مدينة ولا مدينة للعميل: طرابلس افتراضيًا' : !LIBYAN_CITIES.includes(group.city) ? group.city : ' '}>
           {LIBYAN_CITIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
         </TextField>

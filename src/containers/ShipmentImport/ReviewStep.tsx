@@ -139,7 +139,7 @@ const ReviewStep = ({ batch, setBatch, toast, onCreated }: Props) => {
                 <span className="si-item__mark" aria-hidden>{state === 'reviewed' || state === 'created' ? <Check size={14} /> : state === 'needs-decision' ? <CircleAlert size={14} /> : state === 'ignored' ? <Ban size={14} /> : null}</span>
                 <span className="si-item__main">
                   <b dir="ltr">{group.customerId}</b>
-                  <span className="si-muted">{group.date.slice(5)} · {METHOD[group.method]}{blocked ? ' · ممنوع' : ''}</span>
+                  <span className="si-muted">{group.date.slice(5)} · {METHOD[group.method]}{group.separated ? ' · منفصلة' : ''}{blocked ? ' · ممنوع' : ''}</span>
                 </span>
                 <span className="si-item__count" title={STATE_LABEL[state]}>{state === 'ignored' ? rowsOf(group, batch.rows).length : rows.length}</span>
               </button>
@@ -148,7 +148,7 @@ const ReviewStep = ({ batch, setBatch, toast, onCreated }: Props) => {
         </nav>
         {selected
           ? <GroupDetail key={`${selected.key}:${resets}`} batch={batch} saving={saveState !== 'saved'} group={selected} offices={offices} onReviewed={markReviewed} onUpload={upload} onDeleteImage={removeImage}
-              onEdit={(edit, now) => { const id = edit.rows?.[0]?._id; if (id) setFollowRow(id); queue(edit, now); }} />
+              onEdit={(edit, now) => { const id = edit.rows?.[0]?._id || (edit.split ? selected.rowIds[0] : undefined); if (id) setFollowRow(id); queue(edit, now); }} />
           : <p className="si-muted">لا توجد طلبيات في الدفعة.</p>}
       </div>
     </div>

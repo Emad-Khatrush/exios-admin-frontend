@@ -10,6 +10,8 @@ export type BatchEdit = {
   addRows?: RawRow[]
   removeRowIds?: string[]
   settings?: Record<string, unknown>
+  // One order per package, or back to one order (owner 2026-12-02)
+  split?: { baseKey: string, separate: boolean }[]
 };
 
 const data = async <T>(request: Promise<any>): Promise<T> => (await request).data as T;

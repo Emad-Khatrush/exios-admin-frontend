@@ -568,3 +568,19 @@
   .si-viewer__stage { order: -1; padding: 12px 48px; }
   .si-viewer__side { max-height: 45vh; border-inline-end: 0; border-top: 1px solid #e4e8ee; }
 }
+
+// One order, or one order per package (owner 2026-12-02)
+.si-split-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: 1px dashed #d4d8dd;
+  border-radius: 10px;
+  background: #fafbfc;
+
+  p { margin: 0; font-size: 0.9rem; color: #4b5563; }
+  &.is-apart { border-style: solid; border-color: #bfd3f2; background: #f3f7fd; }
+}

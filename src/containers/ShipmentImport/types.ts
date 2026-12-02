@@ -36,6 +36,10 @@ export type ImportRow = {
 
 export type ImportGroup = {
   key: string
+  // The customer, day and method it belongs to; separated: one of the orders it was split into,
+  // one per package (owner 2026-12-02)
+  baseKey: string
+  separated: boolean
   customer: string | null
   customerId: string
   date: string
@@ -82,6 +86,7 @@ export type ImportBatch = {
   job: { kind: string | null, running: boolean, paused: string | null }
   customers: Record<string, { customerId: string, name: string, city: string, phone: string }>
   priceOptions: Record<string, { category: string, price: number }[]>
+  splitKeys?: string[]
 };
 
 export type ImportSummary = {

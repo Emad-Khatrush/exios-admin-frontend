@@ -75,3 +75,20 @@ export const nextToReview = (batch: ImportBatch, afterKey: string): string | nul
   const ordered = [...groups.slice(start + 1), ...groups.slice(0, Math.max(start, 0))];
   return ordered.find((group) => groupState(group, batch.rows) !== 'reviewed')?.key || null;
 };
+
+// The office that serves a city (as the API: utils/shipmentImport/rules.js): the east is Benghazi's
+const BENGHAZI_CITIES = ['بنغازي', 'البيضاء', 'طبرق', 'اجدابيا', 'درنة', 'الكفرة', 'المرج'];
+export const officeOfCity = (city: string) => (BENGHAZI_CITIES.includes(city) ? 'benghazi' : 'tripoli');
+
+// One order per package (owner 2026-12-02: some customers want their packages apart even when they
+// arrive the same day): an order of a known customer with several packages can be split, and its
+// parts put back together while none of them was created
+export const splitState = (group: ImportGroup, batch: ImportBatch) => {
+  const parts = batch.groups.filter((g) => (g.baseKey || g.key) === (group.baseKey || group.key));
+  const known = group.customerId !== UNKNOWN_CUSTOMER_ID;
+  return {
+    canSplit: known && !group.separated && !group.orderObjectId && activeRows(group, batch.rows).length > 1,
+    canMerge: known && !!group.separated && parts.every((g) => !g.orderObjectId),
+    parts: parts.length,
+  };
+};
