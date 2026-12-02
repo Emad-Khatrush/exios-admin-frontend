@@ -33,7 +33,7 @@ type Invoice = {
   amountUSD?: number;
   amountLYD?: number;
   partialDelivery?: boolean;
-  settlement?: { paidUSD: number; paidLYD: number; paidEquivalentUSD?: number; remainingUSD: number; paymentStatus: string };
+  settlement?: { paidUSD: number; paidLYD: number; paidEquivalentUSD?: number; remainingUSD: number; writtenOffUSD?: number; paymentStatus: string };
   customer: User
   isCanceled?: boolean;
   canceledAt?: string;
@@ -189,7 +189,7 @@ const UserInvoices = ({ customerId, onInvoiceCanceled }: Props) => {
                   </div>
                   {invoice.isCanceled && <span className="invoice-canceled-tag">Cancelled</span>}
                   {!invoice.isCanceled && invoice.list.some((pkg: any) => pkg.canceledAt) && <span className="invoice-canceled-tag">Partly cancelled</span>}
-                  {invoice.partialDelivery && !invoice.isCanceled && <span className="invoice-card__label" dir="rtl">{Number(invoice.settlement?.remainingUSD) > 0 ? paidUSD || paidLYD ? 'مدفوعة جزئيًا' : 'غير مدفوعة' : 'مدفوعة بالكامل'}</span>}
+                  {invoice.partialDelivery && !invoice.isCanceled && <span className="invoice-card__label" dir="rtl">{Number(invoice.settlement?.remainingUSD) > 0 ? paidUSD || paidLYD ? 'مدفوعة جزئيًا' : 'غير مدفوعة' : Number(invoice.settlement?.writtenOffUSD) > 0 ? `مسددة مع شطب ${invoice.settlement?.writtenOffUSD} USD` : 'مدفوعة بالكامل'}</span>}
                 </div>
 
                 <div className="invoice-card__figures">

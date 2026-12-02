@@ -88,6 +88,12 @@ const CloseDebtDialog = (props: Props) => {
             recorded as a lost debt with your note. The customer's wallet is not charged.
           </p>
 
+          {debt.deliveryInvoiceId &&
+            <Alert severity="info" className="mb-3">
+              <span dir="rtl">هذا متبقي فاتورة تسليم: بعد الشطب تُسكَّر الفاتورة بالكامل (مسددة مع شطب) ويُعتبر الطرد مدفوعًا.</span>
+            </Alert>
+          }
+
           {isLargeWriteOff &&
             <Alert severity="warning" className="mb-3">
               This is {Math.round(writeOffShare * 100)}% of the original debt. Manual closing is meant for small leftovers.

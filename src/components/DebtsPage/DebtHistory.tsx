@@ -85,7 +85,8 @@ const DebtHistory = (props: Props) => {
 
   const isOpen = debt.status === 'open';
   const isOwed = isOpen || debt.status === 'overdue';
-  const canCloseManually = canManageDebts && isOwed && !debt.deliveryInvoiceId;
+  // A delivery invoice's leftover can be written off too: the invoice is then settled in full
+  const canCloseManually = canManageDebts && isOwed;
   const closure = debt.manualClosure;
   const closedBy = closure?.closedBy && typeof closure.closedBy === 'object'
     ? `${closure.closedBy.firstName || ''} ${closure.closedBy.lastName || ''}`.trim()
@@ -135,10 +136,10 @@ const DebtHistory = (props: Props) => {
           <button
             className='debts-btn is-ghost is-small'
             onClick={() => setCloseOpen(true)}
-            title='Close this debt and move the remaining amount to lost'
+            title={debt.deliveryInvoiceId ? 'شطب المتبقي وتسكير فاتورة التسليم بالكامل' : 'Close this debt and move the remaining amount to lost'}
           >
             <Lock size={14} strokeWidth={2} />
-            Close manually
+            {debt.deliveryInvoiceId ? <span dir='rtl'>شطب المتبقي وتسكير الفاتورة</span> : 'Close manually'}
           </button>
         }
         {debt.status === 'waitingApproval' && isAdmin &&
