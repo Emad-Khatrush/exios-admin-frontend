@@ -30,7 +30,7 @@ export const ListFilters = ({ value, onChange, onApply, blank, searchLabel = 'ر
       <DayField size="small" label="من" InputLabelProps={{ shrink: true }} value={value.from || ''} onChange={(e) => onChange({ ...value, from: e.target.value })} />
       <DayField size="small" label="إلى" InputLabelProps={{ shrink: true }} value={value.to || ''} onChange={(e) => onChange({ ...value, to: e.target.value })} />
       {searchLabel !== null && (
-        <TextField size="small" placeholder={searchLabel} value={value.search || ''} onChange={(e) => onChange({ ...value, search: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && onApply(value)} />
+        <TextField size="small" className="acc-filters__search" placeholder={searchLabel} value={value.search || ''} onChange={(e) => onChange({ ...value, search: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && onApply(value)} />
       )}
       <Button variant="outlined" onClick={() => onApply(value)}>عرض</Button>
       {active && <Button onClick={() => { onChange(blank); onApply(blank); }}>مسح</Button>}

@@ -11,6 +11,7 @@ import { ListFilters, ListFilterValue, queryOf, recentFrom } from './ListFilters
 import { LateExpenseNotice } from './BankMatchTools';
 import CustodyHolderPicker, { custodyExceeded } from './CustodyHolderPicker';
 import DayField from './DayField';
+import ReceiptPicker, { attachReceipts } from './ReceiptPicker';
 const RECENT_FILTERS: ListFilterValue = { status: '', from: recentFrom(), to: '', search: '' };
 
 // Rent, electricity, fuel...: a one-line bill to the "cash expenses" vendor, paid on the spot
@@ -27,6 +28,8 @@ const QuickExpenses = () => {
   const [duplicateReview, setDuplicateReview] = useState<any>(null);
   const [duplicateReason, setDuplicateReason] = useState('');
   const [savedBillId, setSavedBillId] = useState('');
+  // The receipt photo of the expense, attached to the payment made with it (owner 2026-12-02)
+  const [receipts, setReceipts] = useState<File[]>([]);
   const idempotencyKey = useRef(newKey());
 
   // Boxes and banks, and the employees' custody accounts (dollar and dinar): an expense an employee
@@ -61,7 +64,11 @@ const QuickExpenses = () => {
       });
       setDuplicateReview(null);
       setSavedBillId(saved.data?._id || '');
-      setMessage({ type: 'success', text: 'تم تسجيل المصروف.' });
+      const receiptError = await attachReceipts(saved.data?.paymentId, receipts);
+      setMessage(receiptError
+        ? { type: 'warning', text: `سُجّل المصروف ${saved.data?.number || ''}، لكن تعذر إرفاق الإيصال: ${receiptError} أرفقه من صفحة المصروف.` }
+        : { type: 'success', text: 'تم تسجيل المصروف.' });
+      setReceipts([]);
       idempotencyKey.current = newKey();
       setForm({ ...form, description: '', amount: '' });
       loadRecent();
@@ -117,6 +124,7 @@ const QuickExpenses = () => {
           <DayField label="التاريخ" InputLabelProps={{ shrink: true }} value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} />
         </div>
         {beforeCount && count && <Alert severity="info" className="mt-3">{beforeCountText(count)}</Alert>}
+        <ReceiptPicker files={receipts} onChange={setReceipts} disabled={isSaving} />
         <div className="d-flex justify-content-end mt-3">
           <Button variant="contained" disabled={isSaving || !cashVendor || !type || !from || !form.office || !(Number(form.amount) > 0)
             || (fromCustody && (!form.employee || custodyExceeded(form.employee, Number(form.amount))))} onClick={() => save()}>تسجيل المصروف</Button>

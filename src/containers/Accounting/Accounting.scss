@@ -226,12 +226,25 @@
   &--danger { border-color: #f4c7c3; background: linear-gradient(180deg, var(--danger-soft), var(--surface) 70%); }
 }
 
+// The filter bar of every accounting list (owner 2026-12-02: tidy, with room): fields keep their
+// own size instead of stretching, a date is a date wide, the floating labels have room above
 .acc-filters {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
   align-items: center;
-  margin-bottom: 12px;
+  gap: 16px 12px;
+  padding-top: 12px;
+  margin-bottom: 14px;
+
+  > .MuiFormControl-root { flex: 0 0 auto; }
+  .acc-dayfield { width: 170px; }
+  // A search or other text field (not a list, not a date) on any page: a reasonable width, never stretched
+  > .MuiFormControl-root:not(.acc-dayfield):not(:has(.MuiSelect-select)), .acc-filters__search { width: 240px; max-width: 100%; }
+  .MuiButton-root { min-height: 40px; padding-inline: 18px; }
+
+  @media (max-width: 700px) {
+    > .MuiFormControl-root, .acc-dayfield, .acc-filters__search { flex: 1 1 150px; width: auto; min-width: 0 !important; }
+  }
 }
 
 // ---------- Text helpers ----------
@@ -372,8 +385,43 @@
   }
 }
 
+// An account's statement (owner 2026-12-02): quick periods above the dates; a header seen only on paper
+.acc-period-presets { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; }
+.acc-period-presets + .acc-form-grid, .acc-period-presets + * { margin-top: 18px; }
+.acc-ledger-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line, #e4e8ee);
+
+  &__periods { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  &__label { font-weight: 600; color: var(--muted, #5d6875); margin-inline-end: 6px; }
+  &__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+  &__dates {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    .MuiFormControl-root { width: 170px; }
+  }
+  &__exports { display: flex; flex-wrap: wrap; gap: 10px; }
+  .MuiButton-root { min-height: 40px; padding-inline: 18px; }
+
+  @media (max-width: 700px) {
+    padding: 16px;
+    &__dates { width: 100%; .MuiFormControl-root { flex: 1 1 140px; width: auto; } }
+    &__exports { width: 100%; .MuiButton-root { flex: 1; } }
+  }
+}
+.acc-print-only { display: none; }
+.acc-ledger-print {
+  margin-bottom: 12px;
+  h2 { margin: 0 0 6px; font-size: 20px; }
+  p { margin: 0 0 4px; font-size: 13px; }
+  &__stamp { color: #666; }
+}
+
 // Printing a report (also "save as PDF"): only the report, no menus, no filters, full tables
 @media print {
+  .acc-print-only { display: block !important; }
   .navbar, .sidebar, .acc-nav, .acc-noprint, .acc-page-header__actions { display: none !important; }
   .acc-shell { display: block; padding: 0; background: #fff; }
   .acc-panel { border: 0; break-inside: auto; }
@@ -1205,4 +1253,18 @@
     color: #9aa7af !important;
     &:hover { color: #b42318 !important; background: #fdecea !important; }
   }
+}
+
+// A trip in the bill-of-lading split (owner 2026-12-02: choose which trips share the cost)
+.acc-split-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 4px;
+  border-bottom: 1px solid #eef1f3;
+  transition: opacity 0.15s ease;
+
+  &:last-of-type { border-bottom: 0; }
+  &.is-off { opacity: 0.55; }
 }

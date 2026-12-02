@@ -1,0 +1,94 @@
+<div dir="rtl" style="font-family:'Segoe UI',Tahoma,sans-serif">
+<h2>شاشة المراجعة — أي تخطيط أسهل لك في العمل اليومي؟</h2>
+<p class="subtitle">بيانات حقيقية من ملفك (25-11 / 26-11). اضغط على الخيار الذي تفضله ثم اكتب رأيك في المحادثة.</p>
+
+<style>
+.x-bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.x-chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #d6d3d1;background:#fafaf9;color:#292524}
+.x-chip b{font-variant-numeric:tabular-nums}
+.x-ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.x-warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.x-bad{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.x-info{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+.x-card{border:1px solid #e7e5e4;border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden;color:#1c1917}
+.x-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#fafaf9;border-bottom:1px solid #e7e5e4;gap:8px;flex-wrap:wrap}
+.x-head .who{font-weight:600}
+.x-head .meta{font-size:12px;color:#57534e}
+.x-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.x-tbl th{font-weight:500;color:#78716c;text-align:right;padding:6px 10px;border-bottom:1px solid #f5f5f4}
+.x-tbl td{padding:6px 10px;border-bottom:1px solid #f5f5f4;font-variant-numeric:tabular-nums}
+.x-drop{border:1.5px dashed #d6d3d1;border-radius:8px;padding:4px 8px;font-size:11px;color:#78716c;text-align:center;white-space:nowrap}
+.x-thumbs{display:flex;gap:3px}
+.x-thumbs span{width:22px;height:22px;border-radius:4px;background:linear-gradient(135deg,#d6d3d1,#a8a29e)}
+.x-foot{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:12px}
+.x-check{display:inline-flex;gap:6px;align-items:center;font-weight:600;color:#065f46}
+.x-btn{background:#1c1917;color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;border:0}
+.x-btn[disabled]{opacity:.35}
+.x-list{border:1px solid #e7e5e4;border-radius:12px;overflow:hidden;background:#fff;color:#1c1917}
+.x-row{padding:9px 12px;border-bottom:1px solid #f5f5f4;font-size:12px;display:flex;justify-content:space-between;gap:6px}
+.x-row.sel{background:#f5f5f4;border-right:3px solid #1c1917}
+.x-mono{font-family:Consolas,monospace;direction:ltr;unicode-bidi:embed}
+</style>
+
+<div class="options">
+
+<div class="option" data-choice="a" onclick="toggleSelect(this)">
+<div class="letter">A</div>
+<div class="content" style="width:100%">
+<h3>بطاقات متتالية — كل طلبية بطاقة كاملة</h3>
+<p>تمرّ على البطاقات من أعلى لأسفل، كل شيء ظاهر أمامك، تسحب الصور على صف الطرد مباشرة.</p>
+<div class="mockup"><div class="mockup-header">إدخال الشحنات · دفعة 01-12-2026 · الصين</div><div class="mockup-body" style="background:#f5f5f4;padding:12px">
+<div class="x-bar">
+<span class="x-chip x-ok">جاهز <b>31</b></span><span class="x-chip x-info">يُربط بطرد منتظر <b>3</b></span>
+<span class="x-chip">مكرر يُتجاهل <b>4</b></span><span class="x-chip x-warn">بدون صور <b>9</b></span>
+<span class="x-chip x-bad">عميل مجهول <b>2</b></span><span class="x-chip x-bad">ممنوع الشحن <b>5</b></span>
+</div>
+
+<div class="x-card">
+<div class="x-head"><div><span class="who">R758 · محمد الورفلي</span> <span class="meta">· 26-11 · بحري · طرابلس · سعر خاص 310$/CBM</span></div><span class="x-chip x-info">طرد منتظر سيُربط</span></div>
+<table class="x-tbl"><tr><th>رقم التتبع</th><th>صناديق</th><th>CBM</th><th>الصور</th><th></th></tr>
+<tr><td class="x-mono">79051163484631</td><td>4</td><td>0.76</td><td><div class="x-thumbs"><span></span><span></span><span></span></div></td><td>✕</td></tr>
+<tr><td class="x-mono">JT3186027436374</td><td>1</td><td>0.016</td><td><div class="x-drop">اسحب الصور هنا</div></td><td>✕</td></tr>
+<tr><td class="x-mono">XF0070359708</td><td>1</td><td>0.01</td><td><div class="x-thumbs"><span></span></div></td><td>✕</td></tr></table>
+<div class="x-foot"><span>+ إضافة طرد</span><span class="x-check">☑ تمت المراجعة</span></div>
+</div>
+
+<div class="x-card">
+<div class="x-head"><div><span class="who">H565 · ؟</span> <span class="meta">· 26-11 · بحري</span></div><span class="x-chip x-bad">الكود غير موجود</span></div>
+<div style="padding:8px 12px;font-size:12px;background:#fef2f2">هل تقصد <b>H556 · علي بن سعد · بنغازي</b>؟ &nbsp; <u>نعم، استعمله</u> &nbsp;·&nbsp; <u>اتركها مجهولة</u> &nbsp;·&nbsp; <u>ابحث عن عميل</u></div>
+<table class="x-tbl"><tr><td class="x-mono">20261201.H565.1</td><td>42</td><td>1.9</td><td><div class="x-drop">اسحب الصور هنا</div></td><td>✕</td></tr></table>
+</div>
+<div style="text-align:left;margin-top:8px"><button class="x-btn" disabled>إنشاء 38 طلبية</button></div>
+</div></div>
+</div></div>
+
+<div class="option" data-choice="b" onclick="toggleSelect(this)">
+<div class="letter">B</div>
+<div class="content" style="width:100%">
+<h3>قائمة + تفاصيل — قائمة الطلبيات يميناً، الطلبية المختارة يساراً</h3>
+<p>تشبه صندوق البريد: تنقّل بالأسهم ↑↓، اضغط Enter لـ«تمت المراجعة» وينتقل تلقائياً للتالية. أسرع مع الملفات الكبيرة.</p>
+<div class="mockup"><div class="mockup-header">إدخال الشحنات · دفعة 01-12-2026 · الصين</div><div class="mockup-body" style="background:#f5f5f4;padding:12px">
+<div class="x-bar"><span class="x-chip x-ok">تمت مراجعة <b>12</b> من <b>38</b></span><span class="x-chip x-bad">تحتاج قرار <b>7</b></span><span class="x-chip x-warn">بدون صور <b>9</b></span></div>
+<div style="display:grid;grid-template-columns:200px 1fr;gap:10px">
+<div class="x-list">
+<div class="x-row"><span>✓ P883-TP · 26-11 بحري</span><span>4</span></div>
+<div class="x-row sel"><span>R758 · 26-11 بحري</span><span>3</span></div>
+<div class="x-row"><span style="color:#991b1b">● H565 · كود غير موجود</span><span>1</span></div>
+<div class="x-row"><span style="color:#991b1b">● ？ · مجهول</span><span>2</span></div>
+<div class="x-row"><span>N999 · WLT-2108</span><span>2</span></div>
+<div class="x-row"><span style="color:#78716c">⊘ C244 · ممنوع</span><span>1</span></div>
+</div>
+<div class="x-card" style="margin:0">
+<div class="x-head"><div><span class="who">R758 · محمد الورفلي</span><div class="meta">26-11 · بحري · طرابلس · سعر خاص 310$/CBM</div></div><span class="x-chip x-info">طرد منتظر سيُربط</span></div>
+<div style="margin:10px 12px;border:1.5px dashed #a8a29e;border-radius:10px;padding:14px;text-align:center;font-size:12px;color:#57534e">اسحب صور هذه الطلبية هنا — ثم اسحب كل صورة على طردها</div>
+<table class="x-tbl"><tr><th>رقم التتبع</th><th>صناديق</th><th>CBM</th><th>الصور</th></tr>
+<tr><td class="x-mono">79051163484631</td><td>4</td><td>0.76</td><td><div class="x-thumbs"><span></span><span></span><span></span></div></td></tr>
+<tr><td class="x-mono">JT3186027436374</td><td>1</td><td>0.016</td><td><span class="x-chip x-warn">بدون صور</span></td></tr>
+<tr><td class="x-mono">XF0070359708</td><td>1</td><td>0.01</td><td><div class="x-thumbs"><span></span></div></td></tr></table>
+<div class="x-foot"><span>+ إضافة طرد</span><button class="x-btn">تمت المراجعة ← التالية (Enter)</button></div>
+</div></div>
+</div></div>
+</div></div>
+
+</div>
+</div>

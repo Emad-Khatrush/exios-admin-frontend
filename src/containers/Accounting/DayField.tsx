@@ -38,7 +38,7 @@ export default function DayField({ value, onChange, inputProps, InputProps, Inpu
   const unfinished = text !== '' && !real(text);
   const outside = real(text) && ((!!min && text < min) || (!!max && text > max));
   return (
-    <TextField {...rest} disabled={disabled} value={text} error={!!error || unfinished || outside} placeholder="YYYY-MM-DD"
+    <TextField {...rest} className={['acc-dayfield', (rest as any).className].filter(Boolean).join(' ')} disabled={disabled} value={text} error={!!error || unfinished || outside} placeholder="YYYY-MM-DD"
       onChange={(event) => type(event.target.value)}
       // A day left half typed goes back to the one the form holds, so what is shown is what is saved
       onBlur={(event) => { if (unfinished) setText(day); onBlur?.(event); }}

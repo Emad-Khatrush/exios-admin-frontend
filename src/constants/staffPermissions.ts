@@ -3,7 +3,7 @@
 // Settings > Permissions; admins and owners see everything, and staff nobody has configured yet keep
 // the pages their role gave them (App.tsx, components/Sidebar/routes.tsx).
 export type StaffPermission =
-  | 'invoices_create' | 'invoices_edit' | 'invoices_payments' | 'invoices_cancel' | 'invoices_list'
+  | 'invoices_create' | 'shipment_import' | 'invoices_edit' | 'invoices_payments' | 'invoices_cancel' | 'invoices_list'
   | 'tracking' | 'delivery' | 'delivery_on_credit' | 'package_fees'
   | 'clients' | 'passports' | 'special_prices' | 'wallets' | 'wallet_transactions' | 'wallet_exchange' | 'debts' | 'returned_payments' | 'expenses'
   | 'inventory' | 'warehouse'
@@ -19,6 +19,9 @@ export const PAGE_PERMISSIONS: Record<string, StaffPermission[]> = {
   '/invoice/add': ['invoices_create'],
   '/invoice/:id/edit': ['invoices_edit', 'invoices_payments', 'invoices_cancel', 'delivery'],
   '/unsureOrder/add': ['invoices_create'],
+  '/shipment-import': ['shipment_import'],
+  '/shipment-import/log': ['shipment_import'],
+  '/shipment-import/:id': ['shipment_import'],
   '/expenses': ['expenses'],
   '/mytasks': ['tasks'],
   '/task/add': ['tasks'],
@@ -57,6 +60,7 @@ export const MENU_PAGES: { path: string, label: string }[] = [
   { path: '/invoice/add', label: 'فاتورة جديدة' },
   { path: '/invoices', label: 'كل الفواتير' },
   { path: '/dailyReport', label: 'التقرير اليومي' },
+  { path: '/shipment-import', label: 'إدخال الشحنات' },
   { path: '/xtracking', label: 'X-Tracking' },
   { path: '/clients', label: 'العملاء' },
   { path: '/special-prices', label: 'الأسعار الخاصة' },

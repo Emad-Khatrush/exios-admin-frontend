@@ -1,0 +1,570 @@
+// Smart shipment import. The order pages' tokens: neutral greys, the admin's green as the only
+// accent, 12px panels and 8px controls, status colours only where they carry a state.
+
+.si-page {
+  --si-ink: #1c2530;
+  --si-muted: #5d6875;
+  --si-line: #e4e8ee;
+  --si-soft: #f6f8fa;
+  --si-accent: #007b3d;
+  --si-accent-soft: #e8f5ee;
+  --si-warn: #8a5600;
+  --si-warn-soft: #fff5e2;
+  --si-bad: #b42318;
+  --si-bad-soft: #fff0ed;
+  --si-info: #2459a9;
+  --si-info-soft: #edf3fc;
+
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 24px 64px;
+  color: var(--si-ink);
+  font-family: 'Readex Pro', 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  font-feature-settings: 'tnum';
+
+  .MuiButton-root:active { transform: translateY(1px); }
+
+  h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.2px; line-height: 1.3; }
+  h2 { margin: 0 0 14px; font-size: 19px; font-weight: 600; line-height: 1.4; }
+  p { margin: 0; }
+}
+
+// The admin's global rule gives every element 20px; inside the page text follows its parent
+:where(.si-page *) { font-size: inherit; }
+
+.si-muted { color: var(--si-muted); font-size: 14.5px; }
+.is-ok { color: var(--si-accent); }
+.is-bad { color: var(--si-bad); font-size: 14.5px; }
+
+.si-crumbs {
+  margin-bottom: 8px;
+  button { background: none; border: 0; padding: 0; color: var(--si-muted); cursor: pointer; font-size: 14.5px; font-family: inherit; }
+  button:hover { color: var(--si-ink); text-decoration: underline; }
+  span { color: var(--si-muted); font-size: 14.5px; }
+}
+
+.si-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+
+  &__actions { display: flex; align-items: center; gap: 12px; }
+}
+
+.si-panel {
+  background: #fff;
+  border: 1px solid var(--si-line);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+
+  &__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 4px; h2 { margin: 0; } }
+  > .MuiTextField-root { width: 100%; margin-top: 12px; }
+}
+
+.si-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  @media (max-width: 700px) { grid-template-columns: 1fr; }
+}
+
+.si-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  @media (max-width: 900px) { grid-template-columns: 1fr; }
+}
+
+// ---------- Setup ----------
+
+.si-setup { max-width: 920px; }
+
+.si-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 16px;
+  margin-bottom: 16px;
+  border: 1.5px dashed #b9c2cc;
+  border-radius: 12px;
+  background: var(--si-soft);
+  color: var(--si-muted);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+
+  strong { color: var(--si-ink); font-size: 18px; font-weight: 600; }
+  &:hover, &.is-over { border-color: var(--si-accent); background: var(--si-accent-soft); }
+  &.is-busy { cursor: progress; opacity: 0.8; }
+}
+
+.si-drafts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    & + li { border-top: 1px solid var(--si-line); }
+    > span:first-child { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    @media (max-width: 700px) { grid-template-columns: 1fr; }
+  }
+}
+
+// ---------- Review ----------
+
+.si-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14.5px;
+  color: var(--si-muted);
+  &.is-saved { color: var(--si-accent); }
+  &.is-error { color: var(--si-bad); }
+}
+
+.si-counters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+.si-count, .si-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--si-line);
+  background: var(--si-soft);
+  color: var(--si-ink);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  b { font-variant-numeric: tabular-nums; }
+
+  &.is-ok { background: var(--si-accent-soft); border-color: #b5dcc6; color: #00602f; }
+  &.is-warn { background: var(--si-warn-soft); border-color: #f1d9a6; color: var(--si-warn); }
+  &.is-bad { background: var(--si-bad-soft); border-color: #f5c2b9; color: var(--si-bad); }
+  &.is-info { background: var(--si-info-soft); border-color: #c4d6f2; color: var(--si-info); }
+  &.is-muted { color: var(--si-muted); }
+}
+
+.si-split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.si-list {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--si-line);
+  border-radius: 12px;
+}
+
+.si-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--si-line);
+  border-inline-start: 3px solid transparent;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  color: var(--si-ink);
+
+  &:hover { background: var(--si-soft); }
+  &:focus-visible { outline: 2px solid var(--si-accent); outline-offset: -2px; }
+  &.is-selected { background: var(--si-soft); border-inline-start-color: var(--si-accent); }
+  &__main { display: flex; flex-direction: column; min-width: 0; b { font-size: 16px; font-weight: 600; } }
+  &__mark { display: inline-flex; }
+  &__count { font-size: 14px; color: var(--si-muted); font-variant-numeric: tabular-nums; }
+
+  &.is-reviewed .si-item__mark, &.is-created .si-item__mark { color: var(--si-accent); }
+  &.is-needs-decision .si-item__mark, &.is-needs-decision b { color: var(--si-bad); }
+  &.is-ignored { color: var(--si-muted); b { text-decoration: line-through; } }
+}
+
+.si-detail {
+  background: #fff;
+  border: 1px solid var(--si-line);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; h2 { margin: 0; display: flex; gap: 10px; align-items: baseline; font-size: 24px; } }
+  &__name { font-size: 17px; font-weight: 500; color: var(--si-muted); }
+  &__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--si-line);
+  }
+}
+
+.si-decide {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--si-bad-soft);
+  border: 1px solid #f5c2b9;
+  p { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--si-bad); }
+  &__options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  &__other { display: inline-flex; gap: 4px; align-items: center; }
+}
+
+.si-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.si-price { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; .MuiTextField-root:first-child { flex: 1 1 140px; } }
+
+.si-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--si-warn-soft);
+  border: 1px solid #f1d9a6;
+  strong { color: var(--si-warn); }
+  .MuiTextField-root { flex: 1 1 280px; }
+}
+
+.si-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th { text-align: start; font-weight: 500; font-size: 14px; color: var(--si-muted); padding: 8px 10px; border-bottom: 1px solid var(--si-line); }
+  td { padding: 10px; font-size: 15.5px; vertical-align: top; border-bottom: 1px solid var(--si-line); font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  tr.is-ignored td { background: var(--si-soft); }
+  tr.is-ignored .MuiInputBase-input { text-decoration: line-through; }
+}
+
+.si-row-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.si-actions { white-space: nowrap; }
+.si-nophoto .MuiFormControlLabel-label { color: var(--si-warn); font-size: 14.5px; }
+
+.si-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 150px;
+  padding: 4px;
+  border: 1.5px dashed transparent;
+  border-radius: 8px;
+  &.is-over { border-color: var(--si-accent); background: var(--si-accent-soft); }
+
+  &__add {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1.5px dashed #b9c2cc;
+    border-radius: 8px;
+    color: var(--si-muted);
+    font-size: 14px;
+    cursor: pointer;
+    &:hover { border-color: var(--si-accent); color: var(--si-accent); }
+  }
+}
+
+.si-thumb {
+  position: relative;
+  width: 52px;
+  height: 52px;
+
+  &__open {
+    display: block;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 1px solid var(--si-line);
+    border-radius: 6px;
+    background: var(--si-soft);
+    overflow: hidden;
+    cursor: zoom-in;
+    &:focus-visible { outline: 2px solid var(--si-accent); outline-offset: 2px; }
+    img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  }
+  &__pdf { display: grid; place-items: center; width: 100%; height: 100%; font-size: 12px; color: var(--si-muted); }
+  &__delete {
+    position: absolute;
+    top: -6px;
+    inset-inline-end: -6px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--si-ink);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+  }
+  &:hover .si-thumb__delete, .si-thumb__delete:focus-visible { opacity: 1; }
+}
+
+// The order's admin photos, apart from the shipment photos the customer sees
+.si-admin-photos {
+  padding: 12px;
+  border: 1px dashed #f1d9a6;
+  border-radius: 8px;
+  background: #fffcf5;
+  h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+}
+
+// Photo viewer: the details beside the photo, for a quick comparison
+// One view: the photo framed at a moderate size beside its details, no scrolling (owner 2026-12-01)
+.si-viewer { height: min(560px, 80vh); font-family: 'Readex Pro', 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif; }
+
+.si-viewer__body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: 100%;
+  @media (max-width: 900px) { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+}
+
+.si-viewer__side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border-inline-end: 1px solid #e4e8ee;
+  overflow-y: auto;
+  font-size: 16px;
+  color: #1c2530;
+
+  header, footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  footer { margin-top: auto; a { display: inline-flex; align-items: center; gap: 4px; color: #007b3d; font-size: 15px; text-decoration: none; } }
+  dl { margin: 0; display: grid; gap: 8px; }
+  .si-chip { font-size: 14px; }
+}
+
+.si-viewer__line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  dt { color: #5d6875; font-size: 14.5px; }
+  dd { margin: 0; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; word-break: break-word; }
+}
+
+.si-viewer__raw { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 400; color: #8a5600; }
+
+.si-viewer__packages {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  th { text-align: start; font-weight: 500; color: #5d6875; font-size: 13.5px; padding: 6px 4px; border-bottom: 1px solid #e4e8ee; }
+  td { padding: 6px 4px; font-variant-numeric: tabular-nums; }
+}
+
+.si-viewer__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 20px 56px;
+  background: #f2f4f7;
+  img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; box-shadow: 0 4px 18px rgba(28, 37, 48, 0.12); }
+  iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+}
+
+.si-viewer__nav {
+  position: absolute !important;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #fff !important;
+  border: 1px solid #e4e8ee !important;
+  &:hover { background: #fff !important; }
+  &.is-prev { right: 12px; }
+  &.is-next { left: 12px; }
+}
+
+// ---------- Run ----------
+
+.si-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+  @media (max-width: 800px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.si-step {
+  padding: 12px;
+  border: 1px solid var(--si-line);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 15px;
+  color: var(--si-muted);
+  b { display: block; margin-top: 4px; font-size: 26px; font-weight: 600; color: var(--si-ink); font-variant-numeric: tabular-nums; }
+  &.is-done { background: var(--si-accent-soft); border-color: #b5dcc6; }
+  &.is-run { background: var(--si-info-soft); border-color: #c4d6f2; }
+  &.is-stop { background: var(--si-warn-soft); border-color: #f1d9a6; }
+}
+
+.si-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid #f1d9a6;
+  background: var(--si-warn-soft);
+  strong { color: var(--si-warn); font-size: 17px; }
+  p { margin: 4px 0 12px; }
+  canvas { background: #fff; padding: 8px; border-radius: 8px; }
+}
+
+.si-messages {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  li { padding: 10px 0; & + li { border-top: 1px solid var(--si-line); } }
+  li.is-skipped { opacity: 0.65; }
+  &__row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; gap: 12px; align-items: center; @media (max-width: 800px) { grid-template-columns: 1fr; } }
+  &__actions { display: flex; gap: 4px; justify-content: flex-end; }
+  .MuiTextField-root { margin-top: 10px; }
+}
+
+.si-loading { display: grid; gap: 12px; }
+
+// Two buttons side by side in a list row (continue / delete)
+.si-row-actions { display: inline-flex; gap: 4px; }
+
+// MUI fields and messages inside the page follow the page font
+.si-page .MuiInputBase-root, .si-page .MuiFormLabel-root, .si-page .MuiMenuItem-root, .si-page .MuiAlert-message { font-family: inherit; }
+.si-page .MuiFormHelperText-root { font-size: 13px; }
+
+// ---------- Narrow space: tablet, phone, or a wide screen with the side menu open ----------
+// Laid out by the room the page and the order panel really have (container queries), not by the
+// screen's width: the admin's side menu takes part of the screen (owner 2026-12-01).
+
+.si-page { container: si-page / inline-size; }
+.si-detail { container: si-detail / inline-size; }
+
+// Touch screens have no hover: the photo delete button stays visible
+@media (hover: none) {
+  .si-thumb__delete { opacity: 1; }
+}
+
+@container si-page (max-width: 1100px) {
+  .si-split { grid-template-columns: 240px minmax(0, 1fr); }
+}
+
+// The list above the order, short and scrollable
+@container si-page (max-width: 900px) {
+  .si-split { grid-template-columns: 1fr; }
+  .si-list { position: static; max-height: 240px; }
+  .si-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container si-page (max-width: 700px) {
+  .si-head { align-items: stretch; }
+  .si-head__actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+  .si-panel { padding: 12px; }
+  .si-grid2 { grid-template-columns: 1fr; }
+  .si-steps { gap: 8px; b { font-size: 22px; } }
+  .si-link { flex-direction: column; align-items: stretch; text-align: center; canvas { margin: 0 auto; } }
+  .si-drop { padding: 28px 12px; }
+  .si-drafts li { grid-template-columns: 1fr; gap: 6px; }
+  .si-messages__row { grid-template-columns: 1fr; }
+  .si-messages__actions { justify-content: flex-start; flex-wrap: wrap; }
+  .si-row-actions { justify-content: flex-start; }
+}
+
+// Tables as cards: one card per package (order panel) or per order (run screen), each value with
+// its label, every field the card's full width
+@mixin table-cards {
+  display: block;
+  overflow: visible;
+  thead { display: none; }
+  tbody, tr, td { display: block; width: 100%; box-sizing: border-box; }
+  tr {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--si-line);
+    border-radius: 12px;
+    background: #fff;
+  }
+  tr.is-ignored { background: var(--si-soft); }
+  td {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 0;
+  }
+  td[data-label]::before { content: attr(data-label); color: var(--si-muted); font-size: 14px; }
+  td[data-label='']::before { content: none; }
+  td[data-label=''] { grid-template-columns: 1fr; justify-items: end; }
+  .MuiTextField-root { width: 100% !important; }
+  .si-photos { min-width: 0; }
+}
+
+@container si-page (max-width: 700px) {
+  .si-run .si-table { @include table-cards; }
+}
+
+// The order panel: by its own width
+@container si-detail (max-width: 780px) {
+  .si-table { @include table-cards; }
+}
+
+@container si-detail (max-width: 620px) {
+  .si-grid3 { grid-template-columns: 1fr; }
+  .si-detail__head h2 { font-size: 20px; flex-wrap: wrap; }
+  .si-detail__foot { flex-direction: column; align-items: stretch; .MuiButton-root { width: 100%; } }
+  .si-decide__other { width: 100%; .MuiTextField-root { flex: 1; } }
+  .si-price .MuiTextField-root { flex: 1 1 100% !important; width: 100% !important; }
+  .si-blocked .MuiTextField-root { flex-basis: 100%; }
+}
+
+@container si-detail (min-width: 621px) and (max-width: 900px) {
+  .si-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+// The page's own padding and titles on a phone
+@media (max-width: 700px) {
+  .si-page {
+    padding: 12px 12px 48px;
+    h1 { font-size: 23px; }
+    h2 { font-size: 17px; }
+  }
+  .si-detail { padding: 12px; }
+}
+
+// The review button never wraps its label
+.si-detail__foot .MuiButton-root { white-space: nowrap; }
+
+// The photo viewer on a phone: full screen, the photo on top, its details under it
+@media (max-width: 700px) {
+  .si-viewer { height: 100%; }
+  .si-viewer__body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .si-viewer__stage { order: -1; padding: 12px 48px; }
+  .si-viewer__side { max-height: 45vh; border-inline-end: 0; border-top: 1px solid #e4e8ee; }
+}

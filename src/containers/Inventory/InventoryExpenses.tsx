@@ -44,6 +44,7 @@ interface LegacyExpense {
 
 // A trip's costs by kind (spec v8): customs is a cost of the trip itself, shared by weight
 const COST_CATEGORIES: [string, string][] = [['shipping', 'Shipping'], ['customs', 'Customs'], ['clearance', 'Clearance'], ['transport', 'Transport'], ['other', 'Other']];
+const NOT_PAID_YET = 'Not paid yet: it becomes a supplier bill, owed until you pay it from Supplier payments. Choose the supplier, or type a new one.';
 const categoryLabel = (value?: string | null) => COST_CATEGORIES.find(([key]) => key === value)?.[1] || '';
 
 interface Bill {
@@ -399,8 +400,11 @@ const InventoryExpenses: React.FC<Props> = ({ inventoryId, inventory }) => {
       setFormError("Choose the supplier, or type the name of a new one.");
       return;
     }
+    // Not paid from any account: it is a supplier bill, owed until paid (owner 2026-12-02). The form
+    // turns to the supplier instead of refusing.
     if (form.withoutVendor && !form.payFrom) {
-      setFormError("Choose the account that paid this expense. Unpaid costs need a supplier.");
+      setForm({ ...form, withoutVendor: false });
+      setFormError(NOT_PAID_YET);
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -554,14 +558,17 @@ const InventoryExpenses: React.FC<Props> = ({ inventoryId, inventory }) => {
         </div>
 
         <div className="inv-field">
-          <FieldLabel required>Paid from</FieldLabel>
+          <FieldLabel>Paid from</FieldLabel>
           <FormControl size="small" fullWidth>
             <Select value={form.payFrom} displayEmpty onChange={(e) => {
               const picked = custodyAccounts.find((a) => a._id === e.target.value);
+              const payFrom = String(e.target.value);
+              // Not paid yet while «without a supplier» is ticked: it becomes a supplier bill, so ask for the supplier
+              if (!payFrom && form.withoutVendor) setFormError(NOT_PAID_YET);
               // A custody account: its only holder is picked already (an employee paying from their own)
-              setForm({ ...form, payFrom: String(e.target.value), employeeId: picked?.holders.length === 1 ? picked.holders[0]._id : '' });
+              setForm({ ...form, payFrom, withoutVendor: payFrom ? form.withoutVendor : false, employeeId: picked?.holders.length === 1 ? picked.holders[0]._id : '' });
             }} inputProps={{ 'aria-label': 'Paid from' }}>
-              <MenuItem value="" disabled={form.withoutVendor}>{form.withoutVendor ? 'Choose the payment account' : 'Not paid yet (owed to the supplier)'}</MenuItem>
+              <MenuItem value="">Not paid yet (supplier bill)</MenuItem>
               {accounts.map((a) => <MenuItem key={a._id} value={a._id}>{a.name} ({a.currency})</MenuItem>)}
               {custodyAccounts.map((a) => <MenuItem key={a._id} value={a._id}>{a.name} ({a.currency}) · custody</MenuItem>)}
             </Select>

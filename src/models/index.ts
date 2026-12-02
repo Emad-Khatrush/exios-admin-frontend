@@ -559,4 +559,9 @@ export type Inventory = {
   seaType?: 'lcl' | 'fcl'
   note: string
   costPrice: number
+  // Optional bill of lading number; container number only for sea trips
+  billOfLading?: string
+  containerNumber?: string
+  // Set when the trip is linked with other trips under one bill of lading (بوليصة مجمّعة)
+  consolidationId?: string | null
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Autocomplete, Button, Checkbox, FormControlLabel, MenuItem, TextField } from '@mui/material';
-import { Paperclip, Plus, X } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { acc, errorText, newKey } from './accountingApi';
 import { createDocument } from './documentSave';
 import { accountLabel, useAccountingData } from './useAccountingData';
@@ -14,6 +14,8 @@ import { ListFilters, queryOf, recentFrom } from './ListFilters';
 import DayField from './DayField';
 import DocumentReceipts, { uploadDocumentFiles } from './DocumentReceipts';
 import { uploadErrorText } from '../../utils/shrinkImage';
+import { VendorServicesList } from './VendorServices';
+import ReceiptPicker from './ReceiptPicker';
 const PAYMENT_FILTERS = { vendorId: '', accountId: '', status: '', from: recentFrom(), to: '', search: '' };
 
 export const PaymentsList = () => {
@@ -50,6 +52,7 @@ export const PaymentsList = () => {
           <>
             <Button variant="outlined" onClick={() => navigate('/accounting/payments/batch-trial')}>دفعة مجمعة</Button>
             <Button variant="outlined" startIcon={<Plus size={16} />} onClick={() => navigate('/accounting/receipts/new')}>استلام من مورد</Button>
+            <Button variant="outlined" startIcon={<Plus size={16} />} onClick={() => navigate('/accounting/vendor-services/new')}>خدمة لمورد</Button>
             <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => navigate('/accounting/payments/new')}>دفعة جديدة</Button>
           </>
         )}
@@ -107,6 +110,7 @@ export const PaymentsList = () => {
       </Panel>
       {cancel && <CancelDialog open onClose={() => setCancel(null)} onDone={() => load()} model="AccountingSupplierPayment" id={cancel._id} title={`الدفعة ${cancel.number}`} />}
       <ReceiptsList />
+      <VendorServicesList />
     </>
   );
 };
@@ -213,7 +217,7 @@ export const ReceiptForm = () => {
           <TextField type="number" label={`المبلغ (${to?.currency || 'USD'})`} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
           {to?.currency && to.currency !== 'USD' && <TextField type="number" label="السعر (فارغ = سعر تاريخ العملية)" value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} />}
         </div>
-        {vendorId && <p className="acc-muted mt-2">{advance > 0 ? <>دفعتنا المقدمة لديه: <Money value={advance} /></> : advance < 0 ? <>نحتفظ له برصيد: <Money value={-advance} /></> : 'لا دفعة مقدمة ولا رصيد له.'}</p>}
+        {vendorId && <p className="acc-muted mt-2">{advance > 0 ? <>مستحق لنا عليه (دفعة مقدمة أو خدمة قدّمناها له): <Money value={advance} />. ما تستلمه الآن يُسدّده أولاً.</> : advance < 0 ? <>نحتفظ له برصيد: <Money value={-advance} /></> : 'لا دفعة مقدمة ولا رصيد له.'}</p>}
       </Panel>
       {owed.length > 0 && (
         <Panel flush title="ما عليه لنا" subtitle="أرصدة لنا نتيجة تعديل فاتورة مدفوعة أو إصدار إشعار دائن.">
@@ -271,7 +275,6 @@ export const PaymentForm = () => {
   const [twinChoice, setTwinChoice] = useState('');
   // Receipt images picked before posting, uploaded right after
   const [receipts, setReceipts] = useState<File[]>([]);
-  const receiptInput = useRef<HTMLInputElement>(null);
   const twinAnswer = twinChoice === 'other' || twins.some((twin) => twin._id === twinChoice) ? twinChoice : '';
 
   useEffect(() => {
@@ -483,22 +486,7 @@ export const PaymentForm = () => {
       <Panel>
         <TextField label="ملاحظة" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} fullWidth />
         {/* The transfer slip or receipt, attached once the payment is posted (owner 2026-11-28) */}
-        <div className="mt-3">
-          <input ref={receiptInput} type="file" hidden multiple accept="image/*,application/pdf"
-            onChange={(e) => { const picked = Array.from(e.target.files || []); setReceipts((prev) => [...prev, ...picked]); e.target.value = ''; }} />
-          <button type="button" className="acc-receipts__add" disabled={isSaving} onClick={() => receiptInput.current?.click()}>
-            <Paperclip size={14} /> إرفاق صورة الإيصال أو الحوالة
-          </button>
-          {receipts.length > 0 && (
-            <div className="acc-receipt-picks">
-              {receipts.map((file, index) => (
-                <span key={`${file.name}-${index}`}>{file.name}
-                  <button type="button" aria-label={`إزالة ${file.name}`} onClick={() => setReceipts((prev) => prev.filter((_, i) => i !== index))}><X size={12} /></button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <ReceiptPicker files={receipts} onChange={setReceipts} disabled={isSaving} />
         <div className="d-flex justify-content-end gap-2 mt-3">
           <Button onClick={() => navigate(-1)}>رجوع</Button>
           <Button variant="contained" disabled={isSaving || !vendorId || (!form.fromAdvance && (checkingStatement || (twins.length > 0 && !twinAnswer))) || (form.fromAdvance ? !allocatedUsd : !(form.fromAccountId && Number(form.amount) > 0))

@@ -151,3 +151,18 @@ it is our shipping mark
 also before shipping do not forget
 to send us photos.
 thanks`;
+
+// «Admin images» of an order (owner 2026-12-01): its own admin photos, then the photos of every
+// package, shown there too without being copied or uploaded again. A file already among the
+// admin photos is shown once. Client images stay apart.
+export const adminImagesOf = (order: any) => {
+  const own = (order?.images || []).filter((image: any) => image.category === 'invoice');
+  const seen = new Set(own.map((image: any) => image.path));
+  const fromPackages: any[] = [];
+  (order?.paymentList || []).forEach((pkg: any) => (pkg?.images || []).forEach((image: any) => {
+    if (!image?.path || seen.has(image.path)) return;
+    seen.add(image.path);
+    fromPackages.push({ ...image, packageTracking: pkg?.deliveredPackages?.trackingNumber || '' });
+  }));
+  return { own, fromPackages };
+};

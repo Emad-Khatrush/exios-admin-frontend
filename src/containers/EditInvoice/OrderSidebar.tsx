@@ -8,7 +8,8 @@ import api from '../../api';
 import ImageUploader from '../../components/ImageUploader/ImageUploader';
 import { apiErrorMessage } from '../../components/InvoiceForm/constants';
 import { OrderActivity } from '../../models';
-import { countries, customerMessages, removeBr, supplierMessage } from './orderConstants';
+import { adminImagesOf, countries, customerMessages, removeBr, supplierMessage } from './orderConstants';
+import FilesPreviewers from '../../components/FilesPreviewers/FilesPreviewers';
 import ActivityMessagePicker from '../../components/TransferOrdersList/ActivityMessagePicker';
 import { specialPriceMessage } from '../../utils/specialPrices';
 import { shippingPriceCountry } from '../../utils/shipmentPrices';
@@ -40,10 +41,19 @@ const Images = ({ order, onUploadImages, onDeleteImage }: Pick<Props, 'order' | 
   const invoiceRef = useRef();
   const receiptsRef = useRef();
   const imagesOf = (category: string) => (order.images || []).filter((img: any) => img.category === category);
+  // The packages' photos show here too, uploaded once on the package (deleted from the package)
+  const { fromPackages } = adminImagesOf(order);
   return (
     <>
       <Panel title="Admin images">
         <ImageUploader id="invoice" inputFileRef={invoiceRef} fileUploaderHandler={(event: any) => onUploadImages(event, 'invoice')} previewFiles={imagesOf('invoice')} deleteImage={onDeleteImage} />
+        {!!fromPackages.length && (
+          <div className="op-package-photos">
+            <p className="op-muted">من الطرود ({fromPackages.length})</p>
+            {/* The same previews as the admin photos above (owner 2026-12-01); no delete here: they are deleted from their package */}
+            <FilesPreviewers previewFiles={fromPackages} files={fromPackages} />
+          </div>
+        )}
       </Panel>
       <Panel title="Client images">
         <ImageUploader id="receipts" inputFileRef={receiptsRef} fileUploaderHandler={(event: any) => onUploadImages(event, 'receipts')} previewFiles={imagesOf('receipts')} deleteImage={onDeleteImage} />

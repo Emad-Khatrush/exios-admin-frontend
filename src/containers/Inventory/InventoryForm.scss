@@ -562,3 +562,240 @@ $inv-radius-sm: 8px;
   .inv-skeleton i { animation: none; }
   .inv-btn, .inv-choice label { transition: none; }
 }
+
+// ---------- Bill of lading: linked trips and shared costs (owner 2026-12-02) ----------
+.inv-cons-subhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 20px 0 10px;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: $inv-ink;
+  }
+
+  p { margin: 2px 0 0; font-size: 0.82rem; color: $inv-muted; }
+}
+
+.inv-cons-table {
+  .inv-table th { text-align: start; }
+  .inv-table .is-num { text-align: end; }
+  tr.is-current td { background: $inv-accent-soft; }
+}
+
+.inv-cons-this {
+  margin-inline-start: 6px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: $inv-accent;
+  background: #fff;
+  border: 1px solid rgba($inv-accent, 0.25);
+  border-radius: 999px;
+}
+
+.inv-cons-ratio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.inv-cons-bar {
+  display: inline-block;
+  width: 72px;
+  height: 6px;
+  overflow: hidden;
+  background: $inv-sunken;
+  border-radius: 999px;
+
+  b {
+    display: block;
+    height: 100%;
+    background: $inv-accent;
+    border-radius: inherit;
+    transition: width 0.3s $inv-ease;
+  }
+}
+
+.inv-cons-cell-skeleton,
+.inv-cons-skeleton i {
+  display: block;
+  background: linear-gradient(90deg, #eef1f4 0%, #f7f9fa 50%, #eef1f4 100%);
+  background-size: 200% 100%;
+  animation: inv-shimmer 1.4s linear infinite;
+}
+
+.inv-cons-cell-skeleton {
+  width: 64px;
+  height: 12px;
+  margin-inline-start: auto;
+  border-radius: 6px;
+}
+
+.inv-cons-skeleton {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+
+  i { height: 40px; border-radius: $inv-radius-sm; }
+  .is-short { max-width: 280px; height: 22px; }
+}
+
+.inv-cons-costs {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid $inv-line;
+}
+
+.inv-cons-bills {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 12px 14px;
+    border: 1px solid $inv-line;
+    border-radius: 10px;
+
+    &.is-canceled { opacity: 0.55; text-decoration: line-through; }
+  }
+}
+
+.inv-cons-bill-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  strong { font-size: 0.9rem; color: $inv-ink; overflow-wrap: anywhere; }
+}
+
+.inv-cons-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: $inv-muted;
+
+  a { color: $inv-accent; font-weight: 600; text-decoration: none; }
+}
+
+.inv-cons-bill-amount {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+
+  strong { font-variant-numeric: tabular-nums; }
+}
+
+.inv-cons-shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+
+  span {
+    padding: 3px 10px;
+    font-size: 0.76rem;
+    color: $inv-muted;
+    background: $inv-sunken;
+    border-radius: 999px;
+  }
+
+  b { color: $inv-ink; font-weight: 600; font-variant-numeric: tabular-nums; }
+}
+
+// The add dialog: the fields beside the split, stacked on a narrow screen
+.inv-cons-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 24px;
+  padding-top: 6px;
+
+  @media (max-width: 760px) { grid-template-columns: 1fr; }
+}
+
+.inv-cons-fields {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.inv-cons-money {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.inv-cons-split {
+  padding: 14px;
+  background: $inv-sunken;
+  border-radius: $inv-radius;
+  align-self: start;
+
+  ul { display: grid; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: $inv-surface;
+    border: 1px solid $inv-line;
+    border-radius: 10px;
+    transition: opacity 0.15s ease;
+
+    &.is-off { opacity: 0.55; }
+  }
+
+  > p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: $inv-muted;
+
+    b { color: $inv-ink; font-variant-numeric: tabular-nums; }
+    &.is-error, &.is-error b { color: $inv-danger; }
+  }
+
+  .inv-warn-note { margin: 10px 0 0; }
+}
+
+.inv-cons-split-head {
+  strong { display: block; font-size: 0.9rem; color: $inv-ink; }
+  span { font-size: 0.78rem; color: $inv-muted; }
+}
+
+.inv-cons-split-trip {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+
+  strong { font-size: 0.86rem; }
+  small { margin-inline-start: 6px; font-size: 0.72rem; font-weight: 600; color: $inv-accent; }
+  span { font-size: 0.76rem; color: $inv-muted; }
+  .inv-cons-bar { width: 100%; max-width: 160px; height: 4px; }
+}
+
+.inv-cons-problem {
+  margin-inline-end: auto;
+  font-size: 0.82rem;
+  color: $inv-warn;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inv-cons-skeleton i, .inv-cons-cell-skeleton { animation: none; }
+  .inv-cons-bar b { transition: none; }
+}

@@ -29,6 +29,29 @@ const Exceptions = () => {
   const [includeHistoricalPurchases, setIncludeHistoricalPurchases] = useState(false);
   const { can } = useAccountingAccess();
   const canReview = can('closing');
+  const canRedistribute = can('purchases');
+  // A bill split over the trips of one bill of lading whose trips' weights changed since:
+  // moves the cost between the trips (the carrier's payable stays as it is)
+  const [redistributing, setRedistributing] = useState<any>(null);
+  const [redistributeBusy, setRedistributeBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const redistribute = async () => {
+    if (!redistributing || redistributeBusy) return;
+    setRedistributeBusy(true);
+    setError(''); setNotice('');
+    try {
+      const res = (await acc.post(`trip-consolidations/${redistributing.consolidationId}/redistribute`, { billId: redistributing.billId })).data;
+      const moved = (res?.moved || []).length;
+      setNotice(moved ? `أُعيد التوزيع: تحركت التكلفة على ${moved} رحلات.` : 'لا يوجد فرق يحتاج نقلًا؛ التوزيع مطابق للأوزان الحالية.');
+      setRedistributing(null);
+      // The plain load re-runs this check (server: dynamic keys); running every check hits Heroku's 30 s limit
+      load();
+    } catch (err) {
+      setError(errorText(err));
+      setRedistributing(null);
+    }
+    setRedistributeBusy(false);
+  };
   // Items accepted after review (spec: they leave the list until the mark is taken back)
   const [reviewed, setReviewed] = useState<any[]>([]);
   const [reviewing, setReviewing] = useState<any>(null);
@@ -85,6 +108,7 @@ const Exceptions = () => {
         actions={<Button variant="contained" startIcon={<RotateCw size={15} />} disabled={isRunning} onClick={() => load(true)}>{isRunning ? 'جارٍ الفحص…' : 'فحص الآن'}</Button>}
       />
       {error && <Alert severity="error" className="mb-3">{error}</Alert>}
+      {notice && <Alert severity="success" className="mb-3" onClose={() => setNotice('')}>{notice}</Alert>}
       {data && (
         <StatGrid>
           <Stat label="أخطاء" value={errors} tone={errors ? 'danger' : undefined} hint="يجب ألا تبقى" />
@@ -137,6 +161,10 @@ const Exceptions = () => {
                       </>
                   ),
                 },
+                ...(check.key === 'consolidationWeights' && canRedistribute ? [{
+                  key: 'redistribute', header: '', align: 'end' as const, render: (row: any) => (row.consolidationId && row.billId
+                    ? <Button size="small" variant="outlined" onClick={() => setRedistributing(row)}>أعد التوزيع</Button> : null),
+                }] : []),
                 ...(canReview && check.severity !== 'error' ? [{
                   key: 'review', header: '', align: 'end' as const, render: (row: any) => (
                     <Tooltip title="تمت المراجعة: يخرج من القائمة (يمكن إرجاعه)"><IconButton size="small" onClick={() => setReviewing({ check: check.key, item: row, note: '' })}><CheckCheck size={15} /></IconButton></Tooltip>
@@ -183,6 +211,18 @@ const Exceptions = () => {
         <DialogActions>
           <Button onClick={() => setReviewing(null)}>إلغاء</Button>
           <Button variant="contained" onClick={saveReview}>تأكيد</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!redistributing} onClose={() => !redistributeBusy && setRedistributing(null)} fullWidth maxWidth="xs" dir="rtl">
+        <DialogTitle>إعادة توزيع الفاتورة على رحلات البوليصة</DialogTitle>
+        <DialogContent>
+          <p className="mb-2">{redistributing?.label}</p>
+          <p className="acc-muted small">يُسجَّل قيد تصحيح بتاريخ اليوم ينقل فرق التكلفة بين رحلات البوليصة حسب أوزانها الحالية. الفاتورة ومستحق المورد لا يتغيّران.</p>
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={redistributeBusy} onClick={() => setRedistributing(null)}>إلغاء</Button>
+          <Button variant="contained" disabled={redistributeBusy} onClick={redistribute}>{redistributeBusy ? 'جارٍ التوزيع…' : 'أعد التوزيع'}</Button>
         </DialogActions>
       </Dialog>
 

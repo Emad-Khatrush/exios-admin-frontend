@@ -1,0 +1,54 @@
+<div dir="rtl" style="font-family:'Segoe UI',Tahoma,sans-serif">
+<h2>بعد الإنشاء — شاشة التنفيذ والسجل</h2>
+<p class="subtitle">نفس الشاشة تبقى سجلاً لهذه الدفعة: ترجع لها في أي وقت من «سجل الإدخال».</p>
+<style>
+.y-card{border:1px solid #e7e5e4;border-radius:12px;background:#fff;color:#1c1917;overflow:hidden;margin-bottom:12px}
+.y-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+.y-step{border:1px solid #e7e5e4;border-radius:10px;padding:10px;font-size:12px}
+.y-step b{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin-top:2px}
+.y-done{background:#ecfdf5;border-color:#a7f3d0}
+.y-run{background:#eff6ff;border-color:#bfdbfe}
+.y-stop{background:#fffbeb;border-color:#fde68a}
+.y-banner{margin:0 12px 12px;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#92400e}
+.y-btn{background:#1c1917;color:#fff;border-radius:8px;padding:7px 12px;font-size:12px;border:0}
+.y-btn2{background:#fff;color:#1c1917;border:1px solid #d6d3d1;border-radius:8px;padding:7px 12px;font-size:12px}
+.y-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.y-tbl th{font-weight:500;color:#78716c;text-align:right;padding:7px 10px;border-bottom:1px solid #f5f5f4;background:#fafaf9}
+.y-tbl td{padding:7px 10px;border-bottom:1px solid #f5f5f4;font-variant-numeric:tabular-nums}
+.ok{color:#047857}.bad{color:#b91c1c}.wait{color:#a8a29e}.run{color:#1d4ed8}
+.y-log{display:flex;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #f5f5f4;font-size:12px}
+</style>
+
+<div class="mockup"><div class="mockup-header">دفعة 01-12-2026 · الصين · أدخلها: أحمد</div><div class="mockup-body" style="background:#f5f5f4;padding:12px">
+<div class="y-card">
+<div class="y-steps">
+<div class="y-step y-done">١ · إنشاء الطلبيات<b>38 / 38</b></div>
+<div class="y-step y-done">٢ · ربط الصور<b>38 / 38</b></div>
+<div class="y-step y-done">٣ · تحديث التتبع<b>38 / 38</b></div>
+<div class="y-step y-stop">٤ · رسائل واتساب<b>21 / 36</b></div>
+</div>
+<div class="y-banner"><span>⏸ توقف الإرسال: الواتساب غير مربوط. لن يضيع شيء — يكمل من الرسالة 22.</span><span><button class="y-btn2">عرض QR</button> <button class="y-btn">اربط ثم أكمل</button></span></div>
+</div>
+
+<div class="y-card">
+<table class="y-tbl">
+<tr><th>الطلبية</th><th>العميل</th><th>طرود</th><th>إنشاء</th><th>صور</th><th>تحديث</th><th>واتساب</th><th></th></tr>
+<tr><td>EX-24811</td><td>R758 · بحري 26-11</td><td>3</td><td class="ok">✓</td><td class="ok">3/3</td><td class="ok">✓</td><td class="ok">✓ 14:02</td><td>فتح</td></tr>
+<tr><td>EX-24812</td><td>P883-TP · بحري 26-11</td><td>4</td><td class="ok">✓</td><td class="bad">2/4</td><td class="ok">✓</td><td class="ok">✓ 14:02</td><td>فتح</td></tr>
+<tr><td>EX-24813</td><td>H565 · مجهول</td><td>1</td><td class="ok">✓</td><td class="ok">1/1</td><td class="ok">✓</td><td class="wait">— لا رقم</td><td>فتح</td></tr>
+<tr><td>EX-24814</td><td>N999 · WLT-2108</td><td>2</td><td class="ok">✓</td><td class="ok">2/2</td><td class="ok">✓</td><td class="bad">✕ الرقم غير صالح · <u>إعادة</u></td><td>فتح</td></tr>
+<tr><td>EX-24815</td><td>U033-TP · بحري 26-11</td><td>1</td><td class="ok">✓</td><td class="ok">1/1</td><td class="ok">✓</td><td class="wait">○ بالانتظار</td><td>فتح</td></tr>
+</table>
+<div style="padding:8px 12px;font-size:12px;color:#57534e">معاينة الرسالة لكل عميل قبل الإرسال · إرسال رسالة واحدة يدوياً · تخطّي عميل</div>
+</div>
+</div></div>
+
+<h3 style="margin-top:20px">سجل الإدخال (صفحة مستقلة)</h3>
+<div class="mockup"><div class="mockup-header">سجل إدخال الشحنات</div><div class="mockup-body" style="background:#f5f5f4;padding:12px">
+<div class="y-card" style="margin:0">
+<div class="y-log"><span><b>01-12-2026</b> · الصين · أحمد · 38 طلبية · 57 طرد</span><span class="bad">واتساب 21/36 — غير مكتمل ← أكمل</span></div>
+<div class="y-log"><span><b>28-11-2026</b> · الصين · أحمد · 24 طلبية · 31 طرد</span><span class="ok">مكتمل ✓</span></div>
+<div class="y-log"><span><b>27-11-2026</b> · الصين · سارة · مسودة (لم تُنشأ)</span><span class="run">قيد المراجعة 12/30 ← تابع</span></div>
+</div>
+</div></div>
+</div>

@@ -27,6 +27,8 @@ type InventoryItem = {
   inventoryFinishedDate?: string
   createdAt: string
   note?: string
+  billOfLading?: string
+  containerNumber?: string
   attachments?: Attachment[]
   stats: { packagesCount: number, receivedCount: number, missingCount: number, totalKG: number, totalCBM: number }
 };
@@ -150,7 +152,7 @@ const ShipmentsList = () => {
           <Search size={16} className="ivl-search__icon" />
           <input
             type="search"
-            placeholder={searchMode === 'tracking' ? 'رقم التتبع أو رقم الطلبية' : 'ابحث باسم الرحلة'}
+            placeholder={searchMode === 'tracking' ? 'رقم التتبع أو رقم الطلبية' : 'ابحث باسم الرحلة أو رقم البوليصة/الحاوية'}
             dir="auto"
             maxLength={120}
             value={search}
@@ -218,6 +220,8 @@ const ShipmentsList = () => {
                       {optionLabel(OFFICE_OPTIONS, item.inventoryPlace) || item.inventoryPlace}
                       <span className="ivl-dot">·</span>
                       {type.label}
+                      {item.billOfLading && <><span className="ivl-dot">·</span><span dir="auto" title="رقم البوليصة">بوليصة {item.billOfLading}</span></>}
+                      {item.containerNumber && <><span className="ivl-dot">·</span><span dir="auto" title="رقم الحاوية">حاوية {item.containerNumber}</span></>}
                     </p>
                     {item.note && <p className="ivl-note" dir="auto" title={item.note}>{item.note}</p>}
                   </div>

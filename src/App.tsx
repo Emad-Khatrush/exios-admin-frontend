@@ -62,6 +62,7 @@ import BillForm from './containers/Accounting/BillForm';
 import { VendorsList, VendorStatement } from './containers/Accounting/Vendors';
 import { CustomerInvoicePage, CustomerInvoicesList, CustomerPage, CustomersList } from './containers/Accounting/Customers';
 import { PaymentsList, PaymentForm, ReceiptForm } from './containers/Accounting/Payments';
+import { VendorServiceForm } from './containers/Accounting/VendorServices';
 import BatchPaymentTrial from './containers/Accounting/BatchPaymentTrial';
 import QuickExpenses from './containers/Accounting/QuickExpenses';
 import OfficeExpensesReview from './containers/Accounting/OfficeExpensesReview';
@@ -95,6 +96,7 @@ const Home = React.lazy(() => import('./containers/Home/Home'));
 const EmployeeHomePage = React.lazy(() => import('./containers/Goals/EmployeeGoals'));
 const Goals = React.lazy(() => import('./containers/Goals/Goals'));
 const CustomerAnalytics = React.lazy(() => import('./containers/CustomerAnalytics/CustomerAnalytics'));
+const ShipmentImport = React.lazy(() => import('./containers/ShipmentImport/ShipmentImport'));
 const AddInvoice = React.lazy(() => import('./containers/AddInvoice/AddInvoice'));
 const UnsureOrder = React.lazy(() => import('./containers/UnsureOrder/UnsureOrder'));
 const Invoices = React.lazy(() => import('./containers/Invoices/Invoices'));
@@ -151,6 +153,7 @@ const accountingRoutes = (
     <Route path='payments/new' element={<PaymentForm />} />
     <Route path='payments/batch-trial' element={<BatchPaymentTrial />} />
     <Route path='receipts/new' element={<ReceiptForm />} />
+    <Route path='vendor-services/new' element={<VendorServiceForm />} />
     <Route path='expenses' element={<QuickExpenses />} />
     <Route path='office-expenses' element={<OfficeExpensesReview />} />
     <Route path='trips' element={<TripCosts />} />
@@ -256,6 +259,9 @@ const getRoutesByRole = (roles: any) => {
       <Route path='/marketing' element={<Marketing />} />
       <Route path='/analytics' element={<Analytics />} />
       <Route path='/customer-analytics' element={<CustomerAnalytics />} />
+      <Route path='/shipment-import' element={<ShipmentImport />} />
+      <Route path='/shipment-import/log' element={<ShipmentImport log />} />
+      <Route path='/shipment-import/:id' element={<ShipmentImport />} />
       <Route path='/goals' element={<Goals />} />
       <Route path='/loyalty' element={<LoyaltyCustomers />} />
       <Route path='/loyalty/levels' element={<LoyaltyLevels />} />
@@ -302,6 +308,9 @@ const STAFF_PAGES: [string, JSX.Element][] = [
   ['/marketing', <Marketing />],
   ['/analytics', <Analytics />],
   ['/customer-analytics', <CustomerAnalytics />],
+  ['/shipment-import', <ShipmentImport />],
+  ['/shipment-import/log', <ShipmentImport log />],
+  ['/shipment-import/:id', <ShipmentImport />],
   ['/goals', <Goals />],
   ['/loyalty', <LoyaltyCustomers />],
   ['/loyalty/levels', <LoyaltyLevels />],

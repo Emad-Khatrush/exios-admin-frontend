@@ -1,5 +1,5 @@
 import { MdLineStyle, MdOutlineAccountBalanceWallet, MdOutlineInventory, MdOutlineStarRate, MdOutlineInsights, MdOutlineQueryStats } from 'react-icons/md';
-import { FaFileInvoice, FaArchive, FaTasks, FaWarehouse, FaUsers, FaFileInvoiceDollar, FaTrashAlt, FaPercentage, FaBullhorn, FaBalanceScale, FaBullseye, FaStar } from 'react-icons/fa';
+import { FaFileInvoice, FaArchive, FaTasks, FaWarehouse, FaUsers, FaFileInvoiceDollar, FaTrashAlt, FaPercentage, FaBullhorn, FaBalanceScale, FaBullseye, FaStar, FaFileImport } from 'react-icons/fa';
 import { FiSettings } from 'react-icons/fi';
 import { HiDocumentReport } from 'react-icons/hi';
 import { RiBillFill } from 'react-icons/ri';
@@ -29,6 +29,11 @@ const adminRoutes = [
         title: 'Invoices',
         path: '/invoices',      
         icon: <FaFileInvoice className="sidebar-icon" />,
+     },
+     {
+        title: 'Shipment Import',
+        path: '/shipment-import',
+        icon: <FaFileImport className="sidebar-icon" />,
      },
      {   
         title: 'Expenses',
@@ -209,6 +214,7 @@ const staffRoutes = (permissions: string[]) => {
     { title: 'Home', path: '/', icon: <MdLineStyle className="sidebar-icon" /> },
     { title: 'Invoices', path: '/invoices', icon: <FaFileInvoice className="sidebar-icon" /> },
     { title: 'New Invoice', path: '/invoice/add', icon: <FaFileInvoice className="sidebar-icon" /> },
+    { title: 'Shipment Import', path: '/shipment-import', icon: <FaFileImport className="sidebar-icon" /> },
     { title: 'Expenses', path: '/expenses', icon: <RiBillFill className="sidebar-icon" /> },
     { title: 'Debts', path: '/balances', icon: <MdOutlineAccountBalanceWallet className="sidebar-icon" /> },
     { title: 'Clients', path: '/clients', icon: <FaUsers className="sidebar-icon" /> },

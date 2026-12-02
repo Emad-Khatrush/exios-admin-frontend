@@ -1004,3 +1004,35 @@ $mkt-ease: cubic-bezier(0.16, 1, 0.3, 1);
   .cmp-table__row { grid-template-columns: 1fr; gap: 4px; }
 }
 
+
+// ---------- Notifications to customers (owner 2026-12-02) ----------
+.push-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  &__head { h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; } p { margin: 0; color: #5d6875; font-size: 14px; } }
+  &__grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+  &__form { display: flex; flex-direction: column; gap: 18px; }
+  &__audience { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid #e4e8ee; border-radius: 12px; background: #fafbfc; strong { font-size: 15px; } }
+  &__reach { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 14px; color: #1c2530; .is-error { color: #b42318; } }
+  &__actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+  &__problem { color: #8a5600; font-size: 13px; }
+
+  @media (max-width: 900px) { &__grid { grid-template-columns: 1fr; } }
+}
+
+// How the notification looks on a phone
+.push-preview {
+  position: sticky;
+  top: 12px;
+  &__label { display: block; margin-bottom: 8px; font-size: 13px; color: #5d6875; }
+  &__phone { padding: 28px 14px 120px; border-radius: 28px; background: linear-gradient(160deg, #1c2530, #3a4a5c); box-shadow: 0 12px 30px rgba(28, 37, 48, 0.18); }
+  &__card {
+    padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.94); color: #1c2530;
+    strong { display: block; font-size: 15px; margin: 6px 0 2px; overflow-wrap: anywhere; }
+    p { margin: 0; font-size: 13.5px; color: #3c4652; line-height: 1.5; overflow-wrap: anywhere; }
+  }
+  &__app { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5d6875; }
+  &__icon { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: #007b3d; color: #fff; font-size: 11px; font-weight: 700; }
+}

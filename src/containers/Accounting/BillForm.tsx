@@ -5,16 +5,20 @@ import {
   FormControlLabel, IconButton, MenuItem, TextField,
 } from '@mui/material';
 import { Plus, X } from 'lucide-react';
-import { acc, errorText, newKey, sys } from './accountingApi';
+import { CURRENCY_DECIMALS, acc, errorText, newKey, sys } from './accountingApi';
 import { accountLabel, useAccountingData } from './useAccountingData';
 import { RemotePicker, VENDOR_TYPES, orderLabel, today, tripLabel, useVendors } from './shared';
 import CustodyHolderPicker, { custodyExceeded } from './CustodyHolderPicker';
-import { Amount, Ltr, Money, PageHeader, Panel } from './ui';
+import { Amount, Badge, Ltr, Money, PageHeader, Panel } from './ui';
 import { TARGET_LABELS } from './Bills';
 import { beforeCountText, isBeforeCount, useCountDay } from '../../utils/useCountDay';
 import DayField from './DayField';
+import ReceiptPicker, { attachReceipts } from './ReceiptPicker';
+import { resplit, splitBalanced as isSplitBalanced, splitTotalMinor } from './tripSplit';
 const blankLine = (target = 'expense') => ({
   key: newKey(), description: '', amount: '', target, office: '', accountId: '', trip: null as any, order: null as any, packageId: '', packages: [] as any[],
+  // A trip line made by splitting the carrier's invoice over the trips of one bill of lading
+  consolidationId: '',
   asset: { name: '', usefulLifeMonths: '', salvageValue: '' }, prepaid: { expenseAccountId: '', months: '', startMonth: '' },
 });
 
@@ -33,6 +37,8 @@ const BillForm = () => {
   const [lines, setLines] = useState<any[]>([blankLine(params.get('tripId') ? 'trip' : params.get('orderId') ? 'order' : 'expense')]);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  // The receipt of a bill paid on the spot, attached to the payment made with it (owner 2026-12-02)
+  const [receipts, setReceipts] = useState<File[]>([]);
   const [newVendor, setNewVendor] = useState<any>(null);
   const idempotencyKey = useRef(newKey());
   const [duplicateReview, setDuplicateReview] = useState<any>(null);
@@ -106,6 +112,8 @@ const BillForm = () => {
       const loaded = bill.lines.map((line: any) => ({
         ...blankLine(line.target), savedId: id ? line._id : undefined, description: line.description, amount: id || duplicateOf ? String(line.amount) : '', office: line.office || '',
         accountId: line.accountId || '', costCategory: line.costCategory || '', trip: findById(trips, line.tripId), order: findById(orders, line.orderId), packageId: line.packageId || '',
+        // A credit note does not carry the split; the bill itself and its copy keep it
+        consolidationId: (id || duplicateOf) && line.target === 'trip' && line.consolidationId ? String(line.consolidationId?._id || line.consolidationId) : '',
         asset: { name: line.asset?.name || '', usefulLifeMonths: line.asset?.usefulLifeMonths || '', salvageValue: line.asset?.salvageValue || '' },
         prepaid: { expenseAccountId: line.prepaid?.expenseAccountId || '', months: line.prepaid?.months || '', startMonth: line.prepaid?.startMonth || '' },
       }));
@@ -130,6 +138,55 @@ const BillForm = () => {
   };
   const total = lines.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
   const rateValue = Number(form.rate) || (form.currency === 'USD' ? 1 : 0);
+  // The bill of lading the bill was split over: the server recomputes the weights itself on post
+  const billConsolidationId = lines.find((line) => line.target === 'trip' && line.consolidationId)?.consolidationId || '';
+
+  // Split one trip line over the trips of its trip's bill of lading (by chargeable weight, editable)
+  const [split, setSplit] = useState<any>(null);
+  const [splitLoading, setSplitLoading] = useState('');
+  const decimals = CURRENCY_DECIMALS[form.currency] ?? 2;
+  const splitSumMinor = split ? splitTotalMinor(split.trips, decimals) : 0;
+  const splitBalanced = !!split && isSplitBalanced(split.lineAmount, split.trips, decimals);
+  // A trip ticked or unticked (owner 2026-12-02: sometimes the cost is for two of the trips only):
+  // the weight split is done again over the ticked ones
+  const toggleSplitTrip = (tripId: string) => setSplit((prev: any) => ({
+    ...prev, trips: resplit(prev.lineAmount, prev.trips.map((t: any) => (String(t.tripId) === tripId ? { ...t, included: !t.included } : t)), decimals),
+  }));
+  const splitNoWeight = split ? split.trips.filter((t: any) => t.included && !(Number(t.weight) > 0)) : [];
+  const startSplit = async (line: any) => {
+    if (!line.trip?._id) return;
+    if (!(Number(line.amount) > 0)) { setError('اكتب مبلغ السطر (فاتورة الناقل كاملة) أولاً ثم وزّعه على رحلات البوليصة.'); return; }
+    setError(''); setSplitLoading(line.key);
+    try {
+      const found = (await acc.get('trip-consolidations', { tripId: line.trip._id })).data?.results || [];
+      const consolidation = found[0];
+      if (!consolidation) {
+        setError(`الرحلة ${line.trip.voyage || ''} غير مربوطة ببوليصة مجمّعة. اربطها برحلات البوليصة من صفحة الرحلة أولاً.`);
+        return;
+      }
+      const res = (await acc.get(`trip-consolidations/${consolidation._id}/split`, { amount: Number(line.amount) })).data;
+      const tripsById = Object.fromEntries((consolidation.trips || []).map((t: any) => [String(t._id), t]));
+      setSplit({
+        lineKey: line.key, lineAmount: Number(line.amount), consolidationId: res.consolidationId || consolidation._id,
+        billOfLading: res.billOfLading || consolidation.billOfLading || '', missingWeight: res.missingWeight || [],
+        trips: resplit(Number(line.amount), (res.trips || []).map((t: any) => ({
+          ...t, tripId: String(t.tripId), included: true, trip: tripsById[String(t.tripId)] || { _id: t.tripId, voyage: t.voyage }, amount: String(t.amount ?? ''),
+        })), decimals),
+      });
+    } catch (err) { setError(errorText(err)); }
+    finally { setSplitLoading(''); }
+  };
+  const confirmSplit = () => {
+    if (!splitBalanced) return;
+    setLines((prev) => prev.flatMap((line) => {
+      if (line.key !== split.lineKey) return [line];
+      return split.trips.filter((t: any) => t.included && Number(t.amount) > 0).map((t: any) => ({
+        ...blankLine('trip'), description: [line.description.trim(), t.voyage || t.trip?.voyage].filter(Boolean).join(' · '),
+        amount: String(Number(t.amount)), costCategory: line.costCategory || '', trip: t.trip, consolidationId: split.consolidationId,
+      }));
+    }));
+    setSplit(null);
+  };
 
   const body = () => ({
     withoutVendor: form.withoutVendor || undefined,
@@ -146,12 +203,14 @@ const BillForm = () => {
       confirmCompanyOwned: line.target === 'stock' ? !!line.confirmCompanyOwned : undefined,
       tripId: line.target === 'trip' ? line.trip?._id : undefined,
       costCategory: line.target === 'trip' ? line.costCategory || undefined : undefined,
+      consolidationId: line.target === 'trip' && line.consolidationId ? line.consolidationId : undefined,
       orderId: ['order', 'customs'].includes(line.target) ? line.order?._id : undefined,
       packageId: line.target === 'customs' ? line.packageId || undefined : undefined,
       accountId: ['expense', 'asset'].includes(line.target) ? line.accountId : undefined,
       asset: line.target === 'asset' ? { name: line.asset.name, usefulLifeMonths: Number(line.asset.usefulLifeMonths), salvageValue: Number(line.asset.salvageValue) || 0 } : undefined,
       prepaid: line.target === 'prepaid' ? { expenseAccountId: line.prepaid.expenseAccountId, months: Number(line.prepaid.months), startMonth: line.prepaid.startMonth || undefined } : undefined,
     })),
+    consolidation: billConsolidationId ? { consolidationId: billConsolidationId } : undefined,
     ...(postedBill ? { updatedAt: postedBill.updatedAt, reason: editReason, historicalPayment, paidOnSpot } : {}),
   });
 
@@ -196,6 +255,11 @@ const BillForm = () => {
         saved = asDraft ? { _id: id } : (await acc.post(`bills/${id}/post`)).data;
       } else {
         saved = (await acc.post('bills', { ...input, asDraft })).data;
+      }
+      // The receipt of a bill paid on the spot goes on its payment; the bill is posted even if this fails
+      if (!asDraft && receipts.length) {
+        const receiptError = await attachReceipts(saved.paymentId, receipts);
+        if (receiptError) window.alert(`رُحّلت الفاتورة، لكن تعذر إرفاق الإيصال: ${receiptError} أرفقه من الدفعة في صفحة الفاتورة.`);
       }
       navigate(`/accounting/bills/${saved._id}`);
     } catch (err) {
@@ -373,8 +437,15 @@ const BillForm = () => {
                 </>}
                 {line.target === 'trip' && (
                   <div style={{ minWidth: 320, flex: 1 }}>
-                    <RemotePicker endpoint="trips" minLength={0} label="الرحلة" value={line.trip} getLabel={tripLabel} onChange={(trip) => update(line.key, { trip })} disabled={form.isCreditNote} />
+                    <RemotePicker endpoint="trips" minLength={0} label="الرحلة" value={line.trip} getLabel={tripLabel} disabled={form.isCreditNote}
+                      onChange={(trip) => update(line.key, { trip, ...(trip?._id !== line.trip?._id ? { consolidationId: '' } : {}) })} />
                   </div>
+                )}
+                {line.target === 'trip' && line.consolidationId && <Badge tone="info">من توزيع بوليصة مجمّعة</Badge>}
+                {line.target === 'trip' && line.trip?._id && !line.consolidationId && !form.isCreditNote && (
+                  <Button size="small" variant="outlined" disabled={!!splitLoading} onClick={() => startSplit(line)}>
+                    {splitLoading === line.key ? 'جارٍ البحث…' : 'وزّع على رحلات البوليصة'}
+                  </Button>
                 )}
                 {line.target === 'trip' && (
                   <TextField select size="small" label="نوع التكلفة" value={line.costCategory || ''} onChange={(e) => update(line.key, { costCategory: e.target.value })} style={{ minWidth: 150 }}>
@@ -470,6 +541,10 @@ const BillForm = () => {
           </div>
         )}
         {paidBeforeCount && count && <Alert severity="info" className="mb-3">{beforeCountText(count)}</Alert>}
+        {/* Paid on the spot: its receipt goes on the payment made with the bill (owner 2026-12-02) */}
+        {!form.isCreditNote && !postedBill && form.payNow && form.paidImmediatelyFrom && !paidBeforeCount && (
+          <div className="mb-3"><ReceiptPicker files={receipts} onChange={setReceipts} disabled={isSaving} /></div>
+        )}
         <TextField label="ملاحظة" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} fullWidth />
         {postedBill && <TextField label="سبب التعديل" required fullWidth multiline minRows={2} className="mt-3" value={editReason}
           inputProps={{ maxLength: 1000 }} onChange={event => setEditReason(event.target.value)} />}
@@ -482,6 +557,40 @@ const BillForm = () => {
       </Panel>
 
       </fieldset>
+
+      <Dialog open={!!split} onClose={() => setSplit(null)} fullWidth maxWidth="sm" dir="rtl" aria-labelledby="bill-split-title">
+        <DialogTitle id="bill-split-title">توزيع السطر على رحلات البوليصة{split?.billOfLading ? <> <Ltr>{split.billOfLading}</Ltr></> : null}</DialogTitle>
+        {split && (
+          <DialogContent>
+            <p className="acc-muted">يُقسَّم مبلغ السطر <Amount value={split.lineAmount} currency={form.currency} /> بالوزن على الرحلات المختارة. ألغِ اختيار رحلة لا يخصها المصروف، ويمكنك تعديل المبالغ؛ مجموعها يجب أن يساوي مبلغ السطر.</p>
+            {splitNoWeight.length > 0 && <Alert severity="warning" className="mb-3">
+              {splitNoWeight.length === split.trips.filter((t: any) => t.included).length ? 'الرحلات المختارة بلا وزن مسجّل' : 'بعض الرحلات المختارة بلا وزن مسجّل'}، فلا تأخذ شيئاً بالوزن. اكتب مبلغها بنفسك إن كان يخصها.
+            </Alert>}
+            {split.trips.map((t: any, index: number) => (
+              <div key={String(t.tripId)} className={`acc-split-row${t.included ? '' : ' is-off'}`}>
+                <Checkbox size="small" checked={!!t.included} onChange={() => toggleSplitTrip(String(t.tripId))}
+                  inputProps={{ 'aria-label': `توزيع على الرحلة ${t.voyage || t.trip?.voyage || ''}` }} />
+                <div style={{ flex: 1, minWidth: 140 }}>
+                  <strong><Ltr>{t.voyage || t.trip?.voyage}</Ltr></strong>
+                  <div className="acc-muted small">الوزن <Ltr>{Number(t.weight || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}</Ltr>
+                    {t.included ? <> · النسبة <Ltr>{(Number(t.ratio || 0) * 100).toFixed(1)}%</Ltr></> : ' · غير مشمولة'}
+                    {t.included && !(Number(t.weight) > 0) && ' · بلا وزن'}</div>
+                </div>
+                <TextField type="number" size="small" label={`المبلغ (${form.currency})`} value={t.included ? t.amount : ''} disabled={!t.included} style={{ width: 150 }} inputProps={{ min: 0 }}
+                  onChange={(e) => setSplit({ ...split, trips: split.trips.map((row: any, i: number) => (i === index ? { ...row, amount: e.target.value } : row)) })} />
+              </div>
+            ))}
+            <p className={splitBalanced ? 'acc-muted mb-0' : 'text-danger mb-0'}>
+              المجموع <Amount value={splitSumMinor / 10 ** decimals} currency={form.currency} /> من <Amount value={split.lineAmount} currency={form.currency} />
+              {!splitBalanced && ' — يجب أن يساوي مبلغ السطر.'}
+            </p>
+          </DialogContent>
+        )}
+        <DialogActions>
+          <Button onClick={() => setSplit(null)}>إلغاء</Button>
+          <Button variant="contained" disabled={!splitBalanced} onClick={confirmSplit}>توزيع السطر</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={!!newVendor} onClose={() => setNewVendor(null)} maxWidth="xs" fullWidth>
         <DialogTitle>مورد جديد</DialogTitle>

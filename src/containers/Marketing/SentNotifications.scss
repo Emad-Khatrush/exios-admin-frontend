@@ -1,0 +1,10 @@
+// The notifications sent to customers' phones (owner 2026-12-02): analytics and marketing
+.push-sent {
+  &__note { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: #fff5e2; color: #8a5600; font-size: 13px; }
+  &__list { list-style: none; margin: 0; padding: 0; }
+  &__item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 0; & + & { border-top: 1px solid #eef1f4; } }
+  &__kind { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #eef1f4; color: #5d6875; &.is-manual { background: #e8f5ee; color: #007b3d; } }
+  &__text { min-width: 0; strong { display: block; font-size: 14.5px; } p { margin: 2px 0 4px; font-size: 13.5px; color: #3c4652; overflow-wrap: anywhere; } }
+  &__meta { font-size: 12.5px; color: #5d6875; }
+  &__reach { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; white-space: nowrap; small { color: #8a5600; } .is-error { color: #b42318; } }
+}

@@ -52,7 +52,7 @@ const AddInventory = () => {
 
   const onChangeHandler = (event: any) => {
     const { name, value } = event.target;
-    setForm((previous: any) => ({ ...previous, [name]: value, ...(name === 'shippingType' && value !== 'sea' ? { seaLoadType: '' } : {}) }));
+    setForm((previous: any) => ({ ...previous, [name]: value, ...(name === 'shippingType' && value !== 'sea' ? { seaLoadType: '', containerNumber: '' } : {}) }));
   }
 
   const onSubmit = (event: any) => {
@@ -174,6 +174,18 @@ const AddInventory = () => {
               onChange={onChangeHandler}
               required
             />
+
+            <div className="inv-field">
+              <FieldLabel note="Optional">رقم البوليصة</FieldLabel>
+              <TextField size="small" fullWidth name="billOfLading" value={form.billOfLading || ''} onChange={onChangeHandler} disabled={isLoading} inputProps={{ dir: 'auto', 'aria-label': 'رقم البوليصة' }} />
+            </div>
+
+            {form.shippingType === 'sea' && (
+              <div className="inv-field">
+                <FieldLabel note="Optional">رقم الحاوية</FieldLabel>
+                <TextField size="small" fullWidth name="containerNumber" value={form.containerNumber || ''} onChange={onChangeHandler} disabled={isLoading} inputProps={{ dir: 'auto', 'aria-label': 'رقم الحاوية' }} />
+              </div>
+            )}
           </div>
         </section>
 

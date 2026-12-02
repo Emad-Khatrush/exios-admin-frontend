@@ -17,6 +17,7 @@ import { TripAccounting } from "../Accounting/AccountingPanels";
 
 import { ChevronDown, ChevronLeft, Pencil, Trash2 } from "lucide-react";
 import FlightPdfButton from './FlightPdfButton';
+import TripConsolidationPanel, { Consolidation, consolidationBadgeText } from './TripConsolidationPanel';
 import { convertGoogleStorageUrl } from '../../utils/methods';
 import {
   ChoiceGroup,
@@ -66,13 +67,19 @@ const EditInventory = () => {
   const [isUploading, setIsUploading] = useState(false);
   const canManageFiles = !!(roles.isAdmin || roles.isAccountant);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // The بوليصة مجمّعة holding this trip, reported by TripConsolidationPanel
+  const [consolidation, setConsolidation] = useState<Consolidation | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const filesRef = React.createRef();
 
   useEffect(() => {
+    // Reload when another trip is opened from this page (links in بوليصة مجمّعة)
+    setIsEditing(false);
+    setForm({});
+    setConsolidation(null);
     getInventory();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [id])
 
   const applyAttachments = (attachments: any[]) => {
     setFilesInput(attachments);
@@ -132,6 +139,11 @@ const EditInventory = () => {
       if (name === 'inventoryFinishedDate') {
         // Picked by hand: never overwrite it automatically
         delete next.readyDateIsAuto;
+      }
+
+      if (name === 'shippingType' && value !== 'sea' && inventory?.containerNumber) {
+        // A container number belongs to sea trips only
+        next.containerNumber = '';
       }
 
       if (name === 'status') {
@@ -232,6 +244,8 @@ const EditInventory = () => {
   const deliveredCount = orders.filter((order: any) => order?.paymentList?.status?.received).length;
   const volumetricCount = orders.filter((order: any) => order?.paymentList?.deliveredPackages?.volumetric?.enabled).length;
   const isFinished = inventory?.status === 'finished';
+  const canConsolidate = inventory?.inventoryType === 'inventoryGoods' && ['air', 'sea'].includes(inventory?.shippingType);
+  const consolidationBadge = canConsolidate ? consolidationBadgeText(consolidation, inventory._id) : '';
 
   return (
     <div className="inv-page">
@@ -245,6 +259,7 @@ const EditInventory = () => {
           <h1>
             {inventory?.voyage}
             <span className={`inv-badge ${isFinished ? 'is-ok' : 'is-warn'}`}>{optionLabel(STATUS_OPTIONS, inventory?.status || 'processing')}</span>
+            {consolidationBadge && <span className="inv-badge is-ok" dir="rtl">{consolidationBadge}</span>}
           </h1>
           <p className="inv-head-meta">
             {[
@@ -307,6 +322,16 @@ const EditInventory = () => {
                 <dt>Shipping type</dt>
                 <dd>{optionLabel(SHIPPING_TYPE_OPTIONS, inventory?.shippingType) || <span className="is-empty">Not set</span>}</dd>
               </div>
+              <div>
+                <dt>رقم البوليصة</dt>
+                <dd dir="auto">{inventory?.billOfLading || <span className="is-empty">Not set</span>}</dd>
+              </div>
+              {inventory?.shippingType === 'sea' && (
+                <div>
+                  <dt>رقم الحاوية</dt>
+                  <dd dir="auto">{inventory?.containerNumber || <span className="is-empty">Not set</span>}</dd>
+                </div>
+              )}
               {inventory?.shippingType === 'sea' && <div><dt>نوع الشحن البحري</dt><dd>{optionLabel(SEA_LOAD_OPTIONS, inventory?.seaLoadType || inventory?.seaType?.toUpperCase() || '')}</dd></div>}
               <div>
                 <dt>Inventory office</dt>
@@ -336,6 +361,14 @@ const EditInventory = () => {
               </div>
             </dl>
           </section>
+
+          {canConsolidate && (
+            <TripConsolidationPanel
+              trip={inventory}
+              onLoaded={setConsolidation}
+              onTripChanged={getInventory}
+            />
+          )}
         </>
       ) : (
         <form className="inv-form" onSubmit={onSubmit}>
@@ -398,6 +431,26 @@ const EditInventory = () => {
                 disabled={!isAdmin}
                 required
               />
+            </div>
+          </section>
+
+          <section className="inv-card">
+            <div className="inv-card-head">
+              <h2>البوليصة</h2>
+            </div>
+
+            <div className="inv-grid">
+              <div className="inv-field">
+                <FieldLabel note="Optional">رقم البوليصة</FieldLabel>
+                <TextField size="small" fullWidth name="billOfLading" value={valueOf('billOfLading') ?? ''} onChange={onChangeHandler} inputProps={{ dir: 'auto', 'aria-label': 'رقم البوليصة' }} />
+              </div>
+
+              {valueOf('shippingType') === 'sea' && (
+                <div className="inv-field">
+                  <FieldLabel note="Optional">رقم الحاوية</FieldLabel>
+                  <TextField size="small" fullWidth name="containerNumber" value={valueOf('containerNumber') ?? ''} onChange={onChangeHandler} inputProps={{ dir: 'auto', 'aria-label': 'رقم الحاوية' }} />
+                </div>
+              )}
             </div>
           </section>
 

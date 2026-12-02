@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CircularProgress } from '@mui/material';
 import { Bell, BellOff, Download, Percent, Smartphone, UserX } from 'lucide-react';
 import api from '../../api';
+import SentNotifications from '../Marketing/SentNotifications';
 
 /* The client app on customers' devices: how many installed it, how many turned notifications on,
    which phones, new installs per day, and who opened it last. An installed app not opened for
@@ -149,6 +150,8 @@ const AppUsage = () => {
             </div>
           )}
         </section>
+        {/* What was sent to customers' phones, automatic and by hand (owner 2026-12-02) */}
+        <SentNotifications source="analytics" title="Latest notifications sent" />
       </div>
     </section>
   );

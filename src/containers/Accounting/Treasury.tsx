@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, TextField } from '@mui/material';
-import { ArrowLeftRight, ClipboardCheck } from 'lucide-react';
+import { ArrowLeftRight, ClipboardCheck, FileText } from 'lucide-react';
+import TreasuryStatementDialog from './TreasuryStatementDialog';
 import { CURRENCY_DECIMALS, acc, errorText, newKey } from './accountingApi';
 import { accountLabel, useAccountingData } from './useAccountingData';
 import { CancelDialog, RemotePicker, today, userLabel } from './shared';
@@ -22,6 +23,7 @@ const Treasury = () => {
   const [cancel, setCancel] = useState<any>(null);
   const [message, setMessage] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [statementOpen, setStatementOpen] = useState(false);
   const key = useRef(newKey());
 
   const moneyAccounts = useMemo(() => accounts.filter((a) => a.isActive && !a.isGroup && (a.isCash || a.requires?.includes('employee'))), [accounts]);
@@ -83,11 +85,13 @@ const Treasury = () => {
         title="الخزينة والتحويلات"
         subtitle="تحويل بين الخزائن والبنوك وAlipay وعهد الموظفين، وصرف العملات، وجرد الخزائن."
         actions={<>
+          <Button variant="outlined" startIcon={<FileText size={16} />} onClick={() => setStatementOpen(true)}>كشف حساب خزينة</Button>
           <Button variant="outlined" startIcon={<ClipboardCheck size={16} />} onClick={() => setCount({ day: today(), accountId: '', countedAmount: '', note: '' })}>جرد خزينة</Button>
           <Button variant="contained" startIcon={<ArrowLeftRight size={16} />} onClick={() => setTransfer({ day: today(), fromAccountId: '', fromAmount: '', toAccountId: '', toAmount: '', hasFees: false, feesFromAccountId: '', fees: '', note: '', employee: null })}>تحويل جديد</Button>
         </>}
       />
       {message && <Alert severity={message.type} className="mb-3" onClose={() => setMessage(null)}>{message.text}</Alert>}
+      {statementOpen && <TreasuryStatementDialog accounts={cashAccounts} onClose={() => setStatementOpen(false)} />}
       <SubBoxesPanel canHandOver onChanged={() => load()} />
 
       <Panel flush title="التحويلات وصرف العملات" subtitle="شراء عملة يحفظ تكلفتها الحقيقية؛ مثلاً 71,000 يوان مقابل 10,000$ تُحمل بسعر 7.1.">

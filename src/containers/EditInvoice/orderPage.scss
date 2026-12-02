@@ -565,3 +565,13 @@
   &__meta { font-size: 12px; color: var(--op-muted); }
   .MuiButton-root { margin-inline-start: auto; min-width: 0; padding: 0 6px; font-size: 12px; }
 }
+
+// Package photos shown under Admin images (owner 2026-12-01): uploaded once on the package, shown
+// with the same previews as the admin photos
+.op-package-photos {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--op-line);
+
+  p { margin: 0; font-size: 12.5px; }
+}
