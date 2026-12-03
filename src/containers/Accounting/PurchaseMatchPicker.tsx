@@ -98,7 +98,10 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
   const valuationDifference = refund && selected?.kind === 'existing_refund' && bankRefundUsd > 0 ? Math.round((bankRefundUsd - Number(selected.valuationUsd || selected.amount)) * 100) / 100 : 0;
   const selectedRefundLine = selected?.refundLines?.find((l: any) => l._id === billLineId) || (selected?.refundLines?.length === 1 ? selected.refundLines[0] : null);
   const needsWalletConfirmation = refund && line.sourceProvider === 'alipay' && line.walletImpact === 'unknown';
-  const legacyOrderId = selectedRefundLine?.target === 'order' ? selectedRefundLine.orderId
+  // An order's bill with a recorded, unreceived supplier credit: the money is the supplier paying
+  // that credit back (a receipt), not an order refund, so nothing goes to the customer's wallet
+  const orderRefundLine = selectedRefundLine?.target === 'order' && !selected?.hasUnreceivedCredit;
+  const legacyOrderId = orderRefundLine ? selectedRefundLine.orderId
     : selected?.kind === 'existing_refund' && !selected.walletUsd ? selected.orders?.[0]?._id : null;
   if (refund && previousRefund && directPrevious) {
     const bankUsd = currency === 'USD' ? Number(paid) : Number(line.settlementUsd) || (line.originalCurrency === 'USD' ? Number(line.originalAmount) : 0);
@@ -212,12 +215,12 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
           <div className="acc-sub mt-2">{selected.description}</div>
           {refund && selected.refundLines?.length > 1 && <TextField select fullWidth className="mt-2" label="بند المشتريات المسترد" value={billLineId} onChange={e => setBillLineId(e.target.value)}>{selected.refundLines.map((l: any) => <MenuItem key={l._id} value={l._id}>{l.description} · {l.amount} {selected.currency} {l.orderNumber && `· ${l.orderNumber}`}</MenuItem>)}</TextField>}
           {refund && selected.kind !== 'existing_refund' && !original?.known && <TextField type="number" fullWidth className="mt-2" label={`مبلغ الاسترداد الأصلي (${selected.currency})`} value={refundOriginalAmount} onChange={e => setRefundOriginalAmount(e.target.value)} />}
-          {refund && selectedRefundLine?.target === 'order' && <>
+          {refund && orderRefundLine && <>
             <TextField disabled={!!legacyChoice.legacyWalletStatementId} type="number" fullWidth className="mt-2" label="يُضاف لمحفظة العميل بالدولار" value={walletUsd} onChange={e => setWalletUsd(e.target.value)} helperText="صفر لحفظ استرداد البنك فقط. اختر الإضافة السابقة إن أرجعت المبلغ للعميل بالفعل." />
           </>}
           {refund && legacyOrderId && <PreviousWalletRefundPicker key={`${selected._id}:${legacyOrderId}`} bank orderId={legacyOrderId} day={line.day} walletUsd={walletUsd} preferredId={previousRefund?._id || ''} onChange={setLegacyChoice} />}
           {valuationDifference !== 0 && <Alert severity="warning" className="mt-3">عند الاعتماد، سيُصحح تقييم البنك من <Ltr>{selected.valuationUsd} USD</Ltr> إلى <Ltr>{bankRefundUsd} USD</Ltr> بقيد تسوية فرق <Ltr>{valuationDifference} USD</Ltr>. مبلغ الليرة لا يتكرر. مبلغ العميل يبقى <Ltr>{selected.walletUsd} USD</Ltr>؛ الفرق بين المسترد من المورد والمضاف للمحفظة <Ltr>{(Math.round((bankRefundUsd - Number(selected.walletUsd)) * 100) / 100)} USD</Ltr>.</Alert>}
-          {!blocked && !selected.historicalSettlement && <Alert severity="info" className="mt-3">{refund ? selected.kind === 'existing_refund' ? 'ستُربط الحركة بالريفاند الموجود. أي فرق في مقابل الدولار المكتوب في الكشف يُسجل كتسوية لتقييم البنك وتكلفة الطلبية؛ مبلغ محفظة العميل محفوظ.' : selectedRefundLine?.target === 'order' ? 'سيظهر هذا الاسترداد في قسم الريفاند الموجود بالطلبية. يُسجل استلام البنك وخفض التكلفة مرة واحدة.' : 'سيُسجل إشعار دائن واستلام من المورد على الفاتورة الأصلية، مع خفض تكلفة المشتريات.' : selected.kind === 'order_item' ? 'سيُسجَّل بند الشراء على الطلبية ويُسدد من سطر الكشف.' : selected.status === 'paid' ? 'ستُطابق حركة السداد الموجودة دون إنشاء دفعة جديدة.' : 'سيُسجَّل السداد على الفاتورة الأصلية؛ لا تُنشأ تكلفة أخرى.'}</Alert>}
+          {!blocked && !selected.historicalSettlement && <Alert severity="info" className="mt-3">{refund ? selected.kind === 'existing_refund' ? 'ستُربط الحركة بالريفاند الموجود. أي فرق في مقابل الدولار المكتوب في الكشف يُسجل كتسوية لتقييم البنك وتكلفة الطلبية؛ مبلغ محفظة العميل محفوظ.' : selected.hasUnreceivedCredit ? 'سيُسجَّل استلام من المورد على الإشعار الدائن الموجود؛ تكلفة الطلبية خُفضت به مسبقاً فلا تُخفض مرة ثانية، ولا يُضاف شيء لمحفظة العميل.' : orderRefundLine ? 'سيظهر هذا الاسترداد في قسم الريفاند الموجود بالطلبية. يُسجل استلام البنك وخفض التكلفة مرة واحدة.' : 'سيُسجل إشعار دائن واستلام من المورد على الفاتورة الأصلية، مع خفض تكلفة المشتريات.' : selected.kind === 'order_item' ? 'سيُسجَّل بند الشراء على الطلبية ويُسدد من سطر الكشف.' : selected.status === 'paid' ? 'ستُطابق حركة السداد الموجودة دون إنشاء دفعة جديدة.' : 'سيُسجَّل السداد على الفاتورة الأصلية؛ لا تُنشأ تكلفة أخرى.'}</Alert>}
         </> : <Alert severity="info">{busy ? 'جارٍ تجهيز الاقتراح...' : 'افتح قائمة المشتريات لاختيار الفاتورة أو بند الشراء.'}</Alert>}
         {!browsing && <Button disabled={submitting} className="mt-2" onClick={() => setBrowsing(true)}>تغيير الفاتورة أو الطلبية</Button>}
       </BankReviewComparison>}
@@ -281,7 +284,7 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
         if (refund && legacyOrderId && (legacyChoice.loading || legacyChoice.blocked)) { setError('راجع الإضافات السابقة للمحفظة وأكد الاختيار قبل الاعتماد'); return; }
         if (needsWalletConfirmation && !confirmWalletImpact) { setError('أكد وصول المبلغ إلى رصيد Alipay أولًا'); return; }
         if (previousRefund && !legacyChoice.legacyWalletStatementId) { setError('اختر فاتورة الطلبية الصحيحة وأكد ربط حركة المحفظة المختارة'); return; }
-        await onConfirm(selected, { ...legacyChoice, confirmWalletImpact, confirmDifference, confirmMerchant, confirmTripDifference, historicalSettlement: !!selected.historicalSettlement, confirmHistoricalSettlement, refund, billLineId: selectedRefundLine?._id, walletUsd: Number(walletUsd), refundOriginalAmount: Number(refundOriginalAmount),
+        await onConfirm(selected, { ...legacyChoice, confirmWalletImpact, confirmDifference, confirmMerchant, confirmTripDifference, historicalSettlement: !!selected.historicalSettlement, confirmHistoricalSettlement, refund, billLineId: selectedRefundLine?._id, walletUsd: orderRefundLine ? Number(walletUsd) : 0, refundOriginalAmount: Number(refundOriginalAmount),
           ...(duplicatePreview && independentCost && { duplicateDecision: 'independent', duplicateReason: duplicateReason.trim(), duplicateFingerprint: duplicatePreview.fingerprint }) });
       } catch (err: any) {
         setError(errorText(err));
