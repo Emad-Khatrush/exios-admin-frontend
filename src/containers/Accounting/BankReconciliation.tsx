@@ -683,6 +683,14 @@ const BankReconciliation = () => {
     }
     if (hint?.duplicates?.length) return <div className="acc-suggest acc-suggest--found"><span>✓ <b>مطابقة مقترحة:</b> قيد مسجل بنفس المبلغ {hint.duplicates.slice(0, 2).map((d: any) => <Ltr key={d._id}>{d.number} ({d.day}) </Ltr>)}{hint.duplicates.length > 1 && ' · أكثر من قيد محتمل'}</span>
       <Button size="small" variant="contained" color="success" onClick={() => openEntry(row)}>مراجعة واعتماد</Button></div>;
+    // A refund line: the original it most likely returns (a credit note awaiting receipt first)
+    if (hint?.isRefund && hint.refundSuggestion && row.amount > 0) {
+      const s = hint.refundSuggestion;
+      return <div className="acc-suggest acc-suggest--found"><span>✓ <b>{s.existingRefund ? 'ريفاند مقترح:' : s.credit ? 'إشعار دائن بانتظار القبض:' : 'فاتورة أصلية مقترحة:'}</b>{' '}
+        <Ltr>{s.number} · {s.amount} {s.currency} · {s.day}</Ltr>{s.vendorName && ` · ${s.vendorName}`}{s.orders?.length > 0 && <> · طلبية <Ltr>{s.orders.join('، ')}</Ltr></>}
+        {hint.refundMatchReason && <Sub>{hint.refundMatchReason}</Sub>}</span>
+        <Button size="small" variant="contained" color="success" onClick={() => openEntry(row)}>مراجعة واعتماد</Button></div>;
+    }
     if (hint?.billCandidates?.length) {
       const bill = hint.billCandidates.find((b: any) => b._id === hint.suggestedBillId) || hint.billCandidates[0];
       return <div className="acc-suggest acc-suggest--found"><span>✓ <b>فاتورة مقترحة:</b> {billLabel(bill)}{hint.billCandidates.length > 1 && ` · ${hint.billCandidates.length} فواتير محتملة`}</span>
