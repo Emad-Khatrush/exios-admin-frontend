@@ -156,6 +156,8 @@ const BankReconciliation = () => {
   const [isLoading, setIsLoading] = useState(false);
   // The helpers (suggestions, rules, partner hints) failed while the lines loaded: the page still opens
   const [hintsError, setHintsError] = useState('');
+  // The lines show at once; the suggestions (the slow part) arrive after them
+  const [hintsLoading, setHintsLoading] = useState(false);
   // A statement being read or imported in the background (the dimmed progress screen)
   const [importProgress, setImportProgress] = useState<ImportProgressState | null>(null);
   const importJobId = useRef<string | null>(null);
@@ -187,20 +189,26 @@ const BankReconciliation = () => {
         setIsLoading(true);
         setData(null);
       }
-      // Only the lines are required. A helper that fails or times out (a 503 from a slow
-      // suggestions request) must not hide the whole statement; it is reported instead.
-      const [lines, hints, ruleList, partner, transfers, yuan] = await Promise.allSettled([
-        acc.get('bank/lines', { accountId, lineStatus: filter || undefined, linkage: linkage || undefined, direction: direction || undefined, from: from || undefined, to: to || undefined, search: searchQuery || undefined }),
+      // Only the lines are required, and they are shown as soon as they arrive: the helpers (the
+      // suggestions above all, the slow part) fill in after them. A helper that fails or times out
+      // (a 503 from a slow suggestions request) must not hide the whole statement; it is reported instead.
+      const linesRequest = acc.get('bank/lines', { accountId, lineStatus: filter || undefined, linkage: linkage || undefined, direction: direction || undefined, from: from || undefined, to: to || undefined, search: searchQuery || undefined });
+      const helpers = Promise.allSettled([
         acc.get('bank/suggestions', { accountId, matchingSettings: JSON.stringify(matchingSettings) }),
         acc.get('bank/rules', { accountId }),
         matchingEnabled('partners') ? acc.get('bank/partner-deposits', { accountId }) : Promise.resolve({ data: {} }),
         matchingEnabled('partners') ? acc.get('bank/partner-transfers', { accountId }) : Promise.resolve({ data: {} }),
         matchingEnabled('yuan') ? acc.get('bank/yuan-lines', { accountId }) : Promise.resolve({ data: {} }),
       ]);
+      const lines = await linesRequest;
       if (version !== loadVersion.current) return;
-      if (lines.status === 'rejected') throw lines.reason;
+      setData(lines.data);
+      setIsLoading(false);
+      setHintsLoading(true);
+      const [hints, ruleList, partner, transfers, yuan] = await helpers;
+      if (version !== loadVersion.current) return;
+      setHintsLoading(false);
       const value = (result: PromiseSettledResult<any>, fallback: any) => (result.status === 'fulfilled' ? result.value?.data || fallback : fallback);
-      setData(lines.value.data);
       setSuggested(value(hints, {}));
       setPartnerHints(value(partner, {}));
       setTransferHints(value(transfers, {}));
@@ -210,6 +218,7 @@ const BankReconciliation = () => {
       setHintsError(failed ? `تعذر تحميل اقتراحات المطابقة (${errorText(failed.reason)}). السطور ظاهرة ويمكنك العمل عليها يدويًا، أو أعد المحاولة.` : '');
     } catch (err) {
       if (version !== loadVersion.current) return;
+      setHintsLoading(false);
       setMessage({ type: 'error', text: errorText(err) });
     }
     if (version === loadVersion.current) setIsLoading(false);
@@ -598,6 +607,7 @@ const BankReconciliation = () => {
     if (row.duplicateReviewPending) return <Alert severity="warning">قد يكون هذا السطر مستوردًا سابقًا ببيان مختلف.
       <Button onClick={() => setReferenceReview(row)}>مراجعة التكرار</Button></Alert>;
     const hint = suggested[row._id];
+    if (hintsLoading && !hint) return <div className="acc-suggest acc-suggest--none"><span>… <b>جارٍ تحميل الاقتراح</b> · يمكنك مراجعة السطر يدويًا الآن</span></div>;
     // A recorded payment a few cents or days off the line: a typing slip, corrected to the statement then matched
     const slips = (hint?.duplicates || []).filter((d: any) => d.difference);
     if (slips.length) return <div className="acc-suggest acc-suggest--class">
@@ -799,8 +809,10 @@ const BankReconciliation = () => {
         onClose={() => setParkFor(null)} onDone={() => { setParkFor(null); setMessage({ type: 'success', text: 'سُجّلت الحركة قيد التحديد. تابعها من «حركات قيد التحديد».' }); load(); }} />}
       {detailsId && <BankLineDetails key={detailsId} id={detailsId} onClose={() => setDetailsId(null)} onChanged={() => load()} onReview={async (line) => {
         try {
-          const [hints, lines] = await Promise.all([acc.get('bank/suggestions', { accountId }), acc.get('bank/lines', { accountId })]);
-          setSuggested(hints.data); setDetailsId(null); openEntry(line, hints.data, lines.data);
+          // Only this line's suggestion: the whole account's took most of the wait
+          const [hints, lines] = await Promise.all([acc.get('bank/suggestions', { accountId, lineId: line._id, matchingSettings: JSON.stringify(matchingSettings) }), acc.get('bank/lines', { accountId })]);
+          const merged = { ...suggested, ...hints.data };
+          setSuggested(merged); setDetailsId(null); openEntry(line, merged, lines.data);
         } catch (err) { setMessage({ type: 'error', text: errorText(err) }); }
       }} />}
       <PageHeader
@@ -810,6 +822,7 @@ const BankReconciliation = () => {
       {message && <Alert severity={message.type} className="mb-3" onClose={() => setMessage(null)}>{message.text}</Alert>}
       {queueSize > 0 && <Alert severity="info" className="mb-3">
         {queueSize === 1 ? 'يُعتمد سطر واحد الآن' : `${queueSize} سطور تُعتمد بالتسلسل`}. تابع مراجعة السطور الأخرى؛ تُحدَّث الصفحة عند انتهائها.</Alert>}
+      {hintsLoading && !hintsError && <Alert severity="info" className="mb-3">جارٍ تحميل اقتراحات المطابقة… السطور جاهزة ويمكنك العمل عليها الآن.</Alert>}
       {hintsError && <Alert severity="warning" className="mb-3" action={<Button color="inherit" size="small" disabled={isLoading} onClick={() => load()}>إعادة المحاولة</Button>}>{hintsError}</Alert>}
       <BankImportProgress state={importProgress} onClose={closeImportProgress} onKeepWaiting={keepWaiting} />
       {settlingDuplicates && accountId && <BankDuplicateSettlement key={accountId} accountId={accountId} onClose={() => setSettlingDuplicates(false)} onDone={text => { setSettlingDuplicates(false); setMessage({ type: 'success', text }); load(); }} />}
