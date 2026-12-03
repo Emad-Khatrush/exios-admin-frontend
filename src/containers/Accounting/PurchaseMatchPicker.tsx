@@ -11,7 +11,7 @@ const offsetDay = (day: string, offset: number) => {
   date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
 };
-const states: Record<string, string> = { recorded: 'مسجل في فاتورة مورد', historical_settlement: 'سداد تاريخي — متاح للتسوية', recorded_refund: 'ريفاند مسجل؛ مطابقة فقط', recorded_credit: 'إشعار دائن مسجل بانتظار المطابقة', refundable: 'مشتريات أصلية للاسترداد', draft: 'مسودة', open: 'مستحقة', paid: 'مسددة', linked: 'مرتبطة بكشف', unrecorded: 'لم تُسجّل فاتورة لها' };
+const states: Record<string, string> = { recorded: 'مسجل في فاتورة مورد', historical_settlement: 'سداد تاريخي — متاح للتسوية', recorded_refund: 'ريفاند مسجل؛ مطابقة فقط', recorded_credit: 'إشعار دائن مسجل بانتظار المطابقة', returned_purchase: 'شراء أُعيد قبل سداده — يُغلق مع سطر شرائه', refundable: 'مشتريات أصلية للاسترداد', draft: 'مسودة', open: 'مستحقة', paid: 'مسددة', linked: 'مرتبطة بكشف', unrecorded: 'لم تُسجّل فاتورة لها' };
 
 export default function PurchaseMatchPicker({ open, accountId, line, paid, currency, bankName, onClose, onConfirm, embedded = false, suggestedBillId, suggestedItemId, suggestedRefundId, suggestedRefundLineId, onBusyChange, refund = false, settlementOnly = false, retryDuplicate }: any) {
   const [filters, setFilters] = useState({ from: '', to: '', source: 'all', status: 'open', q: '' });
@@ -100,7 +100,9 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
   const needsWalletConfirmation = refund && line.sourceProvider === 'alipay' && line.walletImpact === 'unknown';
   // An order's bill with a recorded, unreceived supplier credit: the money is the supplier paying
   // that credit back (a receipt), not an order refund, so nothing goes to the customer's wallet
-  const orderRefundLine = selectedRefundLine?.target === 'order' && !selected?.hasUnreceivedCredit;
+  // A credit note already on the bill (awaiting receipt, or a purchase returned before it was paid)
+  const creditOnBill = !!(selected?.hasUnreceivedCredit || selected?.returnedPurchase);
+  const orderRefundLine = selectedRefundLine?.target === 'order' && !creditOnBill;
   const legacyOrderId = orderRefundLine ? selectedRefundLine.orderId
     : selected?.kind === 'existing_refund' && !selected.walletUsd ? selected.orders?.[0]?._id : null;
   if (refund && previousRefund && directPrevious) {
@@ -139,7 +141,7 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
   const partialRefund = refund && selected?.kind !== 'existing_refund' && amountDifferent && original.amount < selected.amount;
   const refundAmount = original?.known ? Number(original.amount) : Number(refundOriginalAmount);
   const refundTooLarge = refund && selected && selected.kind !== 'existing_refund' && refundAmount > 0
-    && ((!selected.hasUnreceivedCredit && refundAmount > Number(selected.refundableAmount) + 0.0005) || (selectedRefundLine && refundAmount > Number(selectedRefundLine.amount) + 0.0005));
+    && ((!creditOnBill && refundAmount > Number(selected.refundableAmount) + 0.0005) || (selectedRefundLine && refundAmount > Number(selectedRefundLine.amount) + 0.0005));
   const directionWrong = refund ? (line.amount !== undefined && Number(line.amount) <= 0) || line.movementKind === 'card_payment' : line.amount !== undefined && Number(line.amount) >= 0;
   const futureRefundBill = refund && selected?.kind !== 'existing_refund' && selected?.day > line.day;
   const recordedBankMismatch = refund && selected?.kind === 'existing_refund' && (selected.bankCurrency !== currency || Math.abs(Number(selected.bankAmount) - Number(paid)) > 0.0005);
@@ -197,6 +199,7 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
           {selected.orders.map((order: any, i: number) => <ReviewField key={`${order._id}-${i}`} label="الطلبية"><Open to={`/invoice/${order._id}/edit`}><Ltr>{order.number}</Ltr></Open> · {order.description}</ReviewField>)}
           {selected.trips?.map((trip: any, i: number) => <ReviewField key={`${trip._id}-${i}`} label="الرحلة"><Ltr>{trip.number}</Ltr> · {trip.description}</ReviewField>)}
           {refund && selected.hasUnreceivedCredit && <Alert severity="info" className="my-2">يوجد إشعار دائن مسجل وغير مستلم بقيمة مطابقة. ستُربط حركة الكشف به ويُعاد استخدامه دون إنشاء إشعار دائن مكرر.</Alert>}
+          {refund && selected.returnedPurchase && <Alert severity="info" className="my-2">الفاتورة لم تُسدد في الدفاتر وأُلغيت بالإشعار الدائن <Ltr>{selected.creditNumber}</Ltr>. على البطاقة خرج الشراء (<Ltr>{selected.pairLineDay}</Ltr>) ورجع بهذا الاسترداد، فيُغلق السطران معاً بلا قيد ولا تغيير في التكلفة أو محفظة العميل. يمكن إعادة فتحهما معاً لاحقاً.</Alert>}
           {selected.historicalSettlement && <>
             <ReviewField label="السداد التاريخي"><Ltr>{selected.historicalSettlement.paymentNumber} · {selected.historicalSettlement.paymentDay}</Ltr></ReviewField>
             <ReviewField label="حساب السداد السابق">{selected.historicalSettlement.accountName}</ReviewField>
@@ -207,7 +210,7 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
             <FormControlLabel control={<Checkbox checked={confirmHistoricalSettlement} onChange={e => { setConfirmHistoricalSettlement(e.target.checked); setConfirmDifference(e.target.checked); }} />} label="راجعت المورد ومرجع الحوالة وأؤكد أنها تسوية السداد التاريخي نفسه" />
           </>}
           {!refund && selected.amount > 0 && <ReviewField label="سعر التصريف حسب الفاتورة">{selected.currency === currency ? 'نفس العملة؛ بدون تصريف' : <Ltr>1 {selected.currency} = {(paid / selected.amount).toFixed(6)} {currency}</Ltr>}</ReviewField>}
-          {refund && selected.refundableAmount != null && <ReviewField label={selected.hasUnreceivedCredit ? 'قيمة الإشعار الدائن غير المستلم' : 'المتبقي القابل للاسترداد'}><Ltr>{selected.hasUnreceivedCredit ? selected.amount : selected.refundableAmount} {selected.currency}</Ltr></ReviewField>}
+          {refund && selected.refundableAmount != null && !selected.returnedPurchase && <ReviewField label={selected.hasUnreceivedCredit ? 'قيمة الإشعار الدائن غير المستلم' : 'المتبقي القابل للاسترداد'}><Ltr>{selected.hasUnreceivedCredit ? selected.amount : selected.refundableAmount} {selected.currency}</Ltr></ReviewField>}
           {refund && selected.kind === 'existing_refund' && <ReviewField label="أُضيف لمحفظة العميل سابقاً"><Ltr>{selected.walletUsd} USD</Ltr></ReviewField>}
           {selected.openUsd != null && <ReviewField label="المتبقي على الفاتورة"><Ltr>{selected.openUsd} USD</Ltr></ReviewField>}
           {selected.vendorRef && <ReviewField label="مرجع المورد"><Ltr>{selected.vendorRef}</Ltr></ReviewField>}
@@ -220,7 +223,7 @@ export default function PurchaseMatchPicker({ open, accountId, line, paid, curre
           </>}
           {refund && legacyOrderId && <PreviousWalletRefundPicker key={`${selected._id}:${legacyOrderId}`} bank orderId={legacyOrderId} day={line.day} walletUsd={walletUsd} preferredId={previousRefund?._id || ''} onChange={setLegacyChoice} />}
           {valuationDifference !== 0 && <Alert severity="warning" className="mt-3">عند الاعتماد، سيُصحح تقييم البنك من <Ltr>{selected.valuationUsd} USD</Ltr> إلى <Ltr>{bankRefundUsd} USD</Ltr> بقيد تسوية فرق <Ltr>{valuationDifference} USD</Ltr>. مبلغ الليرة لا يتكرر. مبلغ العميل يبقى <Ltr>{selected.walletUsd} USD</Ltr>؛ الفرق بين المسترد من المورد والمضاف للمحفظة <Ltr>{(Math.round((bankRefundUsd - Number(selected.walletUsd)) * 100) / 100)} USD</Ltr>.</Alert>}
-          {!blocked && !selected.historicalSettlement && <Alert severity="info" className="mt-3">{refund ? selected.kind === 'existing_refund' ? 'ستُربط الحركة بالريفاند الموجود. أي فرق في مقابل الدولار المكتوب في الكشف يُسجل كتسوية لتقييم البنك وتكلفة الطلبية؛ مبلغ محفظة العميل محفوظ.' : selected.hasUnreceivedCredit ? 'سيُسجَّل استلام من المورد على الإشعار الدائن الموجود؛ تكلفة الطلبية خُفضت به مسبقاً فلا تُخفض مرة ثانية، ولا يُضاف شيء لمحفظة العميل.' : orderRefundLine ? 'سيظهر هذا الاسترداد في قسم الريفاند الموجود بالطلبية. يُسجل استلام البنك وخفض التكلفة مرة واحدة.' : 'سيُسجل إشعار دائن واستلام من المورد على الفاتورة الأصلية، مع خفض تكلفة المشتريات.' : selected.kind === 'order_item' ? 'سيُسجَّل بند الشراء على الطلبية ويُسدد من سطر الكشف.' : selected.status === 'paid' ? 'ستُطابق حركة السداد الموجودة دون إنشاء دفعة جديدة.' : 'سيُسجَّل السداد على الفاتورة الأصلية؛ لا تُنشأ تكلفة أخرى.'}</Alert>}
+          {!blocked && !selected.historicalSettlement && <Alert severity="info" className="mt-3">{refund ? selected.kind === 'existing_refund' ? 'ستُربط الحركة بالريفاند الموجود. أي فرق في مقابل الدولار المكتوب في الكشف يُسجل كتسوية لتقييم البنك وتكلفة الطلبية؛ مبلغ محفظة العميل محفوظ.' : selected.returnedPurchase ? 'سيُغلق سطر الاسترداد وسطر الشراء المقابل له معاً كشراء مُعاد، بلا قيد.' : selected.hasUnreceivedCredit ? 'سيُسجَّل استلام من المورد على الإشعار الدائن الموجود؛ تكلفة الطلبية خُفضت به مسبقاً فلا تُخفض مرة ثانية، ولا يُضاف شيء لمحفظة العميل.' : orderRefundLine ? 'سيظهر هذا الاسترداد في قسم الريفاند الموجود بالطلبية. يُسجل استلام البنك وخفض التكلفة مرة واحدة.' : 'سيُسجل إشعار دائن واستلام من المورد على الفاتورة الأصلية، مع خفض تكلفة المشتريات.' : selected.kind === 'order_item' ? 'سيُسجَّل بند الشراء على الطلبية ويُسدد من سطر الكشف.' : selected.status === 'paid' ? 'ستُطابق حركة السداد الموجودة دون إنشاء دفعة جديدة.' : 'سيُسجَّل السداد على الفاتورة الأصلية؛ لا تُنشأ تكلفة أخرى.'}</Alert>}
         </> : <Alert severity="info">{busy ? 'جارٍ تجهيز الاقتراح...' : 'افتح قائمة المشتريات لاختيار الفاتورة أو بند الشراء.'}</Alert>}
         {!browsing && <Button disabled={submitting} className="mt-2" onClick={() => setBrowsing(true)}>تغيير الفاتورة أو الطلبية</Button>}
       </BankReviewComparison>}

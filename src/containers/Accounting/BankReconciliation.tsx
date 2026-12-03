@@ -686,7 +686,7 @@ const BankReconciliation = () => {
     // A refund line: the original it most likely returns (a credit note awaiting receipt first)
     if (hint?.isRefund && hint.refundSuggestion && row.amount > 0) {
       const s = hint.refundSuggestion;
-      return <div className="acc-suggest acc-suggest--found"><span>✓ <b>{s.existingRefund ? 'ريفاند مقترح:' : s.credit ? 'إشعار دائن بانتظار القبض:' : 'فاتورة أصلية مقترحة:'}</b>{' '}
+      return <div className="acc-suggest acc-suggest--found"><span>✓ <b>{s.existingRefund ? 'ريفاند مقترح:' : s.returnedPurchase ? `شراء مُعاد (إشعار ${s.creditNumber}):` : s.credit ? 'إشعار دائن بانتظار القبض:' : 'فاتورة أصلية مقترحة:'}</b>{' '}
         <Ltr>{s.number} · {s.amount} {s.currency} · {s.day}</Ltr>{s.vendorName && ` · ${s.vendorName}`}{s.orders?.length > 0 && <> · طلبية <Ltr>{s.orders.join('، ')}</Ltr></>}
         {hint.refundMatchReason && <Sub>{hint.refundMatchReason}</Sub>}</span>
         <Button size="small" variant="contained" color="success" onClick={() => openEntry(row)}>مراجعة واعتماد</Button></div>;
