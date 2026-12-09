@@ -46,6 +46,10 @@
   .ratings-avatar { width: 36px; height: 36px; background: #edf4f2; color: var(--ratings-brand); border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 650; flex-shrink: 0; }
   .ratings-identity { flex: 1; min-width: 0; h3 { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; } > div { display: flex; gap: 10px; flex-wrap: wrap; color: var(--ratings-muted); font-size: 11px; margin-top: 2px; } a { display: inline-flex; align-items: center; gap: 4px; } }
   .ratings-code { color: var(--ratings-muted); }
+  // One rating for many orders: the count opens the orders it covers
+  .ratings-orders { summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; color: var(--ratings-brand); &::-webkit-details-marker { display: none; } b { font-weight: 700; } }
+    &[open] summary svg { transform: rotate(180deg); }
+    > div { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; max-height: 140px; overflow-y: auto; } }
   .ratings-review-score { display: grid; justify-items: end; gap: 3px; flex-shrink: 0; font-size: 11px; color: var(--ratings-muted); time { direction: ltr; font-variant-numeric: tabular-nums; } }
   .ratings-score { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: #785108; font-weight: 700; small { font-size: 10px; font-weight: 400; } &.is-low { color: #a52b21; } }
   .ratings-comment { margin: 13px 0 0; color: #354859; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; line-height: 1.85; }

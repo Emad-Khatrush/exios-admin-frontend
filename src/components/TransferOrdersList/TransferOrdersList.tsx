@@ -33,6 +33,7 @@ import { AiOutlineInbox, AiOutlineSearch } from 'react-icons/ai';
 import ActivityDialog from './ActivityDialog';
 import EditPackageWeight from './EditPackageWeight';
 import { calculateMinTotalPrice } from '../../utils/methods';
+import { DELIVERY_LABELS, DeliveryFilter, filterInventory, LIBYA_LABELS, LibyaFilter } from './inventoryFilters';
 
 // Each row is one package. An order can have several packages, so the order _id alone is not
 // unique: duplicate React keys left old rows on screen after the search results changed.
@@ -50,16 +51,6 @@ function union(a: readonly number[], b: readonly number[]) {
   return [...a, ...not(b, a)];
 }
 
-// يبحث عن الطلبية باسم الزبون، رمز العميل (customerId)، رقم تتبع الصين، أو رقم تتبع المصدر
-const matchesCustomerSearch = (order: any, query: string) => {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  const name = (order?.customerInfo?.fullName || '').toLowerCase();
-  const customerId = String(order?.user?.customerId ?? '').toLowerCase();
-  const trackingNumber = String(order?.paymentList?.deliveredPackages?.trackingNumber ?? '').toLowerCase();
-  const receiptNo = String(order?.paymentList?.deliveredPackages?.receiptNo ?? '').toLowerCase();
-  return name.includes(q) || customerId.includes(q) || trackingNumber.includes(q) || receiptNo.includes(q);
-};
 
 type Props = {
   takenOrders: any
@@ -358,7 +349,9 @@ const TransferOrdersList = (props: Props) => {
 
   const [ rightSearch, setRightSearch ] = React.useState('');
   const [ officeFilter, setOfficeFilter ] = React.useState<string[]>([]);
-  const [ sortBy, setSortBy ] = React.useState<'none' | 'name' | 'customerId'>('none');
+  const [ deliveryFilter, setDeliveryFilter ] = React.useState<DeliveryFilter>('all');
+  const [ libyaFilter, setLibyaFilter ] = React.useState<LibyaFilter>('all');
+  const [ sortBy,setSortBy ] = React.useState<'none' | 'name' | 'customerId'>('none');
   const [ sortDir, setSortDir ] = React.useState<'asc' | 'desc'>('asc');
 
   const [ showResponseMessage, setShowResponseMessage ] = React.useState<String | undefined>();
@@ -385,8 +378,12 @@ const TransferOrdersList = (props: Props) => {
     setRight(props.takenOrders);
   }, [props.takenOrders])
 
+  // What قائمة الجرد shows under its filters. The actions (WhatsApp, status, remove, warehouse) act
+  // only on the selected ones shown here: a package selected before a filter hid it is left out
+  // (2026-12-09: a message filtered to some customers went to the whole trip).
+  const visibleRight = filterInventory(right, { search: rightSearch, offices: officeFilter, delivery: deliveryFilter, libya: libyaFilter });
   const leftChecked = intersection(checked, left);
-  const rightChecked = intersection(checked, right);
+  const rightChecked = intersection(checked, visibleRight);
 
   // المكاتب/الوجهات المتوفرة فعلياً داخل قائمة الجرد الحالية (shipment.toWhere)
   const availableOffices = React.useMemo(() => {
@@ -652,14 +649,10 @@ const TransferOrdersList = (props: Props) => {
   }
 
   const customListForChosen = (title: string, items: readonly number[]) => {
-    const filteredItems = sortOrders(
-      items
-        .filter((order: any) => matchesCustomerSearch(order, rightSearch))
-        .filter((order: any) => officeFilter.length === 0 || officeFilter.includes((order as any)?.shipment?.toWhere))
-    );
-    const isFiltered = !!rightSearch || officeFilter.length > 0;
+    const filteredItems = sortOrders(visibleRight);
+    const isFiltered = !!rightSearch || officeFilter.length > 0 || deliveryFilter !== 'all' || libyaFilter !== 'all';
     const selectedCount = numberOfChecked(filteredItems);
-    const hasActiveChips = !!rightSearch || officeFilter.length > 0 || sortBy !== 'none';
+    const hasActiveChips = isFiltered || sortBy !== 'none';
 
     return (
       <Box component="section" aria-label={title} sx={panelSx}>
@@ -758,6 +751,30 @@ const TransferOrdersList = (props: Props) => {
             )}
           </Stack>
 
+          {/* Delivered or not, arrived in Libya or not: like the offices */}
+          <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+            <FormControl size="small" sx={{ ...fieldSx, flex: 1, minWidth: 0 }}>
+              <Select
+                value={deliveryFilter}
+                onChange={(e) => setDeliveryFilter(e.target.value as DeliveryFilter)}
+                inputProps={{ 'aria-label': 'تصفية حسب التسليم' }}
+                renderValue={(value) => <Typography sx={{ fontSize: 13 }} noWrap>{DELIVERY_LABELS[value as DeliveryFilter]}</Typography>}
+              >
+                {(Object.keys(DELIVERY_LABELS) as DeliveryFilter[]).map((key) => <MenuItem key={key} value={key}>{DELIVERY_LABELS[key]}</MenuItem>)}
+              </Select>
+            </FormControl>
+            <FormControl size="small" sx={{ ...fieldSx, flex: 1, minWidth: 0 }}>
+              <Select
+                value={libyaFilter}
+                onChange={(e) => setLibyaFilter(e.target.value as LibyaFilter)}
+                inputProps={{ 'aria-label': 'تصفية حسب الوصول إلى ليبيا' }}
+                renderValue={(value) => <Typography sx={{ fontSize: 13 }} noWrap>{LIBYA_LABELS[value as LibyaFilter]}</Typography>}
+              >
+                {(Object.keys(LIBYA_LABELS) as LibyaFilter[]).map((key) => <MenuItem key={key} value={key}>{LIBYA_LABELS[key]}</MenuItem>)}
+              </Select>
+            </FormControl>
+          </Stack>
+
           {hasActiveChips && (
             <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ mt: 1, rowGap: 0.5 }}>
               {rightSearch && (
@@ -772,6 +789,12 @@ const TransferOrdersList = (props: Props) => {
                   onDelete={() => setOfficeFilter(officeFilter.filter((o) => o !== office))}
                 />
               ))}
+              {deliveryFilter !== 'all' && (
+                <Chip size="small" sx={{ borderRadius: 1 }} label={DELIVERY_LABELS[deliveryFilter]} onDelete={() => setDeliveryFilter('all')} />
+              )}
+              {libyaFilter !== 'all' && (
+                <Chip size="small" sx={{ borderRadius: 1 }} label={LIBYA_LABELS[libyaFilter]} onDelete={() => setLibyaFilter('all')} />
+              )}
               {sortBy !== 'none' && (
                 <Chip
                   size="small"
@@ -782,7 +805,7 @@ const TransferOrdersList = (props: Props) => {
               )}
               <Button
                 size="small"
-                onClick={() => { setRightSearch(''); setOfficeFilter([]); setSortBy('none'); }}
+                onClick={() => { setRightSearch(''); setOfficeFilter([]); setDeliveryFilter('all'); setLibyaFilter('all'); setSortBy('none'); }}
                 sx={{ minWidth: 0, px: 0.75, fontSize: 12, color: 'text.secondary' }}
               >
                 مسح الكل
@@ -794,7 +817,7 @@ const TransferOrdersList = (props: Props) => {
         <List sx={listSx} dense component="div" role="list">
           {filteredItems.length === 0 ? (
             isFiltered
-              ? <EmptyState title="لا توجد نتائج مطابقة" hint="غيّر كلمة البحث أو أزل تصفية المكاتب." />
+              ? <EmptyState title="لا توجد نتائج مطابقة" hint="غيّر كلمة البحث أو أزل التصفية (المكاتب، التسليم، ليبيا)." />
               : <EmptyState title="قائمة الجرد فارغة" hint="حدّد طلبيات من نتائج البحث ثم اضغط «إضافة» لنقلها هنا." />
           ) : (
             filteredItems.map((order: any) => (

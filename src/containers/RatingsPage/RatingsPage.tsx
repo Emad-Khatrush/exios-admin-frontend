@@ -7,20 +7,15 @@ import api from '../../api';
 import './RatingsPage.scss';
 import FeedbackPanel from './FeedbackPanel';
 import { reviewsChanged } from '../../components/Sidebar/ReviewsBadge';
+import { groupReviews, Rating as RatingRow, Review, ReviewOrder } from './reviewGroups';
 
-type Question = { _id?: string; name?: string; label: string; type: string; value: unknown };
-type Review = {
-  _id: string; createdAt?: string; questions?: Question[];
-  order?: { _id: string; orderId?: string; customerInfo?: { fullName?: string } } | null;
-  user?: { _id?: string; firstName?: string; lastName?: string; customerId?: string } | null;
-};
 const PAGE_SIZE = 20;
 function score(review: Review): number | null {
   const values = (review.questions || []).filter(q => q.type === 'rating' && q.value !== '' && q.value != null)
     .map(q => Number(q.value)).filter(n => Number.isFinite(n) && n >= 0 && n <= 5);
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
-const customerName = (r: Review) => r.order?.customerInfo?.fullName || [r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ') || 'عميل غير متاح';
+const customerName = (r: Review) => r.orders.find(o => o.customerInfo?.fullName)?.customerInfo?.fullName || [r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ') || 'عميل غير متاح';
 function answer(value: unknown): string {
   if (Array.isArray(value)) return value.map(answer).join('، ');
   if (value == null || value === '') return 'لم تُضف إجابة';
@@ -29,9 +24,16 @@ function answer(value: unknown): string {
   return String(value);
 }
 const dateValue = (value?: string) => value && moment(value).isValid() ? moment(value).valueOf() : 0;
+const orderLink = (o: ReviewOrder) => <a key={o._id} href={`/invoice/${o._id}/edit`} target="_blank" rel="noopener noreferrer">طلبية <bdi>{o.orderId || 'عرض الطلبية'}</bdi><ArrowUpLeft size={13} /><span className="ratings-sr">تفتح في تبويب جديد</span></a>;
+// One rating for many orders: the orders it covers, one link or a list to open
+function ReviewOrders({ orders }: { orders: ReviewOrder[] }) {
+  if (!orders.length) return <span>الطلبية غير متاحة</span>;
+  if (orders.length === 1) return orderLink(orders[0]);
+  return <details className="ratings-orders"><summary>تقييم واحد لـ <b>{orders.length}</b> طلبيات<ChevronDown size={13} /></summary><div>{orders.map(orderLink)}</div></details>;
+}
 
 function RatingsList() {
-  const [ratings, setRatings] = useState<Review[]>([]);
+  const [rows, setRows] = useState<RatingRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -49,7 +51,7 @@ function RatingsList() {
     api.get('orders/rating', { signal: controller.signal }).then(response => {
       if (controller.signal.aborted) return;
       if (!Array.isArray(response.data)) throw new Error('Invalid ratings response');
-      setRatings(response.data.filter((r: Review | null) => r && r._id)); setLoaded(true);
+      setRows(response.data.filter((r: RatingRow | null) => r && r._id)); setLoaded(true);
       // The list is on screen: every rating is seen, and the count beside «Reviews» drops
       api.post('reviews/ratings/seen', {}).then(reviewsChanged).catch(() => undefined);
     }).catch(() => { if (!controller.signal.aborted) setError(true); })
@@ -57,6 +59,8 @@ function RatingsList() {
     return () => controller.abort();
   }, [refresh]);
 
+  // One card per submission: the orders a customer rated together are one review
+  const ratings = useMemo(() => groupReviews(rows), [rows]);
   const prepared = useMemo(() => ratings.map(review => ({ review, value: score(review), time: dateValue(review.createdAt) })), [ratings]);
   const summary = useMemo(() => {
     const scored = prepared.filter(r => r.value !== null);
@@ -66,7 +70,7 @@ function RatingsList() {
   const filtered = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
     return prepared.filter(({ review: r, value, time }) => {
-      if (search && ![customerName(r), r.order?.orderId, r.user?.customerId, ...(r.questions || []).map(q => answer(q.value))].join(' ').toLocaleLowerCase().includes(search)) return false;
+      if (search && ![customerName(r), ...r.orders.map(o => o.orderId), r.user?.customerId, ...(r.questions || []).map(q => answer(q.value))].join(' ').toLocaleLowerCase().includes(search)) return false;
       if (filter === 'unscored' ? value !== null : filter !== 'all' && (value === null || Math.round(value) !== Number(filter))) return false;
       if (from && (!time || time < moment(from).startOf('day').valueOf())) return false;
       if (to && (!time || time > moment(to).endOf('day').valueOf())) return false;
@@ -113,7 +117,7 @@ function RatingsList() {
               const comment = (r.questions || []).find(q => q.type === 'text' && typeof q.value === 'string' && q.value.trim());
               const initials = customerName(r).split(/\s+/).slice(0, 2).map(n => n[0]).join('');
               return <article className="ratings-review" key={r._id}>
-                <div className="ratings-review-head"><span className="ratings-avatar" aria-hidden="true">{initials}</span><div className="ratings-identity"><h3><bdi>{customerName(r)}</bdi></h3><div>{r.order?._id ? <a href={`/invoice/${r.order._id}/edit`} target="_blank" rel="noopener noreferrer">طلبية <bdi>{r.order.orderId || 'عرض الطلبية'}</bdi><ArrowUpLeft size={13} /><span className="ratings-sr">تفتح في تبويب جديد</span></a> : <span>الطلبية غير متاحة</span>}{r.user?.customerId && <bdi className="ratings-code">{r.user.customerId}</bdi>}</div></div><div className="ratings-review-score">{value !== null ? <><span className={`ratings-score ${value < 3 ? 'is-low' : ''}`}><Star size={14} fill="currentColor" />{value.toFixed(1)}<small>/ 5</small></span><span className="ratings-sr">متوسط درجات الاستجابة</span></> : <span>بدون درجة رقمية</span>}<time dateTime={dateValue(r.createdAt) ? r.createdAt : undefined}>{dateValue(r.createdAt) ? moment(r.createdAt).format('DD/MM/YYYY') : 'التاريخ غير متاح'}</time></div></div>
+                <div className="ratings-review-head"><span className="ratings-avatar" aria-hidden="true">{initials}</span><div className="ratings-identity"><h3><bdi>{customerName(r)}</bdi></h3><div><ReviewOrders orders={r.orders} />{r.user?.customerId && <bdi className="ratings-code">{r.user.customerId}</bdi>}</div></div><div className="ratings-review-score">{value !== null ? <><span className={`ratings-score ${value < 3 ? 'is-low' : ''}`}><Star size={14} fill="currentColor" />{value.toFixed(1)}<small>/ 5</small></span><span className="ratings-sr">متوسط درجات الاستجابة</span></> : <span>بدون درجة رقمية</span>}<time dateTime={dateValue(r.createdAt) ? r.createdAt : undefined}>{dateValue(r.createdAt) ? moment(r.createdAt).format('DD/MM/YYYY') : 'التاريخ غير متاح'}</time></div></div>
                 {comment && <p className="ratings-comment" dir="auto">{answer(comment.value)}</p>}
                 <details className="ratings-details"><summary>تفاصيل الاستجابة <span>{r.questions?.length || 0} أسئلة<ChevronDown size={15} /></span></summary><dl>{(r.questions || []).map((q, i) => <div key={q._id || `${q.name}-${i}`}><dt dir="auto">{q.label}</dt><dd>{q.type === 'rating' && q.value !== '' && q.value != null && Number.isFinite(Number(q.value)) && Number(q.value) >= 0 && Number(q.value) <= 5 ? <span className="ratings-answer-score"><Rating value={Number(q.value)} precision={0.5} readOnly size="small" getLabelText={v => `${v} من 5`} /><bdi>{Number(q.value)} / 5</bdi></span> : <span dir="auto">{answer(q.value)}</span>}</dd></div>)}</dl>{!r.questions?.length && <p>لا توجد إجابات مسجلة لهذه الاستجابة.</p>}</details>
               </article>;

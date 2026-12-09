@@ -78,6 +78,27 @@ const RunStep = ({ batch, setBatch, toast, refresh }: Props) => {
     try { setBatch(await editMessage(batch._id, message._id, body)); } catch (e) { toast('error', apiErrorMessage(e)); }
   };
 
+  // Owner 2026-12-09: every failed message skipped in one go; when nothing is left open the batch
+  // closes as if all were sent
+  const [skipping, setSkipping] = useState(false);
+  const failedList = batch.messages.filter((m) => m.status === 'failed');
+  const skipFailed = async () => {
+    setSkipping(true);
+    try {
+      let latest = batch;
+      for (const m of failedList) latest = await editMessage(batch._id, m._id, { status: 'skipped' });
+      setBatch(latest);
+    } catch (e) {
+      toast('error', apiErrorMessage(e));
+    } finally {
+      setSkipping(false);
+    }
+  };
+  // A message that went well can be sent again (owner 2026-12-09)
+  const resend = (m: ImportMessage) => {
+    if (window.confirm(`إعادة إرسال الرسالة إلى ${m.name || m.customerId}؟ تعود إلى قائمة الإرسال، ثم اضغط «إرسال».`)) change(m, { status: 'pending' });
+  };
+
   const paused = batch.job.paused === 'whatsapp' && !running;
   const pending = batch.messages.filter((m) => m.status === 'pending').length;
 
@@ -98,6 +119,7 @@ const RunStep = ({ batch, setBatch, toast, refresh }: Props) => {
       </div>
 
       {creating && <Alert severity="info">جارٍ إنشاء الطلبيات، يمكنك ترك الصفحة والرجوع لاحقًا.</Alert>}
+      {batch.status === 'done' && !running && <Alert severity="success">اكتملت الدفعة: كل الرسائل أُرسلت أو تُخطّيت.</Alert>}
 
       {(paused || needsLink) && (
         <div className="si-link">
@@ -137,6 +159,11 @@ const RunStep = ({ batch, setBatch, toast, refresh }: Props) => {
         <section className="si-panel">
           <header className="si-panel__head">
             <h2>رسائل واتساب</h2>
+            {!!failedList.length && (
+              <Button color="inherit" startIcon={<X size={16} />} onClick={skipFailed} disabled={skipping}>
+                تخطَّ الفاشلة ({failedList.length})
+              </Button>
+            )}
             <Button variant="contained" startIcon={<Send size={16} />} onClick={send} disabled={sending || running || preparing || creating || !pending}>
               {running ? 'جارٍ الإرسال…' : preparing ? 'تجهيز الرسائل…' : `إرسال ${pending} رسالة`}
             </Button>
@@ -151,7 +178,8 @@ const RunStep = ({ batch, setBatch, toast, refresh }: Props) => {
                   <span className={`si-chip is-${m.status === 'sent' ? 'ok' : m.status === 'failed' ? 'bad' : 'muted'}`}>{STATUS[m.status]}{m.sentAt ? ` ${moment(m.sentAt).format('HH:mm')}` : ''}</span>
                   <span className="si-messages__actions">
                     {m.status === 'failed' && <Button size="small" onClick={() => change(m, { status: 'pending' })}>إعادة</Button>}
-                    {m.status === 'pending' && <Button size="small" color="inherit" startIcon={<X size={14} />} onClick={() => change(m, { status: 'skipped' })}>تخطَّ</Button>}
+                    {m.status === 'sent' && <Button size="small" startIcon={<RotateCcw size={14} />} onClick={() => resend(m)} disabled={running}>أعد الإرسال</Button>}
+                    {(m.status === 'pending' || m.status === 'failed') && <Button size="small" color="inherit" startIcon={<X size={14} />} onClick={() => change(m, { status: 'skipped' })}>تخطَّ</Button>}
                     {m.status === 'skipped' && <Button size="small" onClick={() => change(m, { status: 'pending' })}>أرجعها</Button>}
                     <Button size="small" color="inherit" onClick={() => setOpen(open === m._id ? null : m._id)} aria-expanded={open === m._id}>
                       {open === m._id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}&nbsp;الرسالة
