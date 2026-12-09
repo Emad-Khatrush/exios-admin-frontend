@@ -6,5 +6,10 @@
   &__kind { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #eef1f4; color: #5d6875; &.is-manual { background: #e8f5ee; color: #007b3d; } }
   &__text { min-width: 0; strong { display: block; font-size: 14.5px; } p { margin: 2px 0 4px; font-size: 13.5px; color: #3c4652; overflow-wrap: anywhere; } }
   &__meta { font-size: 12.5px; color: #5d6875; }
+  // The customers it went to (owner 2026-12-09)
+  &__to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; }
+  &__customer { display: inline-flex; gap: 6px; align-items: baseline; padding: 2px 8px; border-radius: 6px; background: #f2f5f8; color: #1c2530; font-size: 13px; text-decoration: none;
+    b { color: #007b3d; font-weight: 600; } &:hover { background: #e8f5ee; } }
+  &__more { font-size: 12.5px; color: #5d6875; }
   &__reach { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; white-space: nowrap; small { color: #8a5600; } .is-error { color: #b42318; } }
 }

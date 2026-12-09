@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { CircularProgress } from '@mui/material';
 import { Bell, Hand, Zap } from 'lucide-react';
 import api from '../../api';
@@ -21,7 +22,29 @@ export type SentNotification = {
   pushOff: boolean
   error: string
   sentBy?: { firstName?: string, lastName?: string } | null
+  // The customers it went to, the first 20 only (older notifications have none)
+  users?: ({ _id: string, customerId?: string, firstName?: string, lastName?: string } | null)[]
   createdAt: string
+};
+
+// Customers shown on one notification; the rest are counted
+const SHOWN = 3;
+
+// Owner 2026-12-09: each notification's customers by code and name, each a link to the customer
+const Recipients = ({ n }: { n: SentNotification }) => {
+  const users = (n.users || []).filter((u): u is NonNullable<typeof u> => !!u?._id);
+  if (!users.length || n.audience?.type === 'all') return null;
+  const more = Math.max(n.customers, users.length) - Math.min(users.length, SHOWN);
+  return (
+    <span className="push-sent__to">
+      {users.slice(0, SHOWN).map((u) => (
+        <Link key={u._id} to={`/user/${u._id}`} className="push-sent__customer">
+          <b dir="ltr">{u.customerId || '—'}</b> {[u.firstName, u.lastName].filter(Boolean).join(' ')}
+        </Link>
+      ))}
+      {more > 0 && <span className="push-sent__more">+{more} more</span>}
+    </span>
+  );
 };
 
 export const audienceText = (n: SentNotification) => {
@@ -66,6 +89,7 @@ const SentNotifications = ({ source, refreshKey = 0, title }: { source: 'analyti
                   <div className="push-sent__text">
                     <strong>{n.title}</strong>
                     {n.body && <p>{n.body}</p>}
+                    <Recipients n={n} />
                     <span className="push-sent__meta">
                       {when(n.createdAt)} · {audienceText(n)}
                       {n.kind === 'manual' && n.sentBy && <> · sent by {[n.sentBy.firstName, n.sentBy.lastName].filter(Boolean).join(' ')}</>}
