@@ -1,6 +1,6 @@
 // src/components/InvoicePDFPreview.tsx
 
-import { forwardRef } from 'react';
+import { forwardRef, Fragment } from 'react';
 import moment from 'moment';
 import { User } from '../../models';
 import { POINTS_PER_USD, invoiceDeliverySummary, invoiceFees, invoiceMoney, invoicePoints, packageFees, packageRefund } from './invoiceDeliverySummary';
@@ -107,8 +107,11 @@ const InvoicePDFPreview = forwardRef<HTMLDivElement, Props>(({ invoice }, ref) =
             </tr>
           </thead>
           <tbody>
-            {list.map((item: any, index: number) => (
-              <tr key={item.packageId || index} style={item.canceledAt && !invoice.isCanceled ? { textDecoration: 'line-through', opacity: 0.55 } : undefined}>
+            {list.map((item: any, index: number) => {
+              const struck = item.canceledAt && !invoice.isCanceled ? { textDecoration: 'line-through', opacity: 0.55 } : undefined;
+              const fees = packageFees(item).fees;
+              return (<Fragment key={item.packageId || index}>
+              <tr className={fees.length ? 'has-fees' : undefined} style={struck}>
                 <td className="invoice-doc__muted">{index + 1}</td>
                 <td className="invoice-doc__mono">{item.orderId || '-'}</td>
                 <td className="invoice-doc__mono">
@@ -119,14 +122,24 @@ const InvoicePDFPreview = forwardRef<HTMLDivElement, Props>(({ invoice }, ref) =
                 <td className="is-num">{item.boxesCount || '-'}</td>
                 <td className="is-num invoice-doc__strong">
                   {money(packageFees(item).shipping)} {invoice.currency}
-                  {packageFees(item).fees.map((fee) => (
-                    <div key={fee.field} className="invoice-doc__fee">
-                      + {fee.label}: {money(fee.amount)} {fee.currency}{fee.paidUSD !== undefined ? ` (${money(fee.paidUSD)} USD)` : ''}
-                    </div>
-                  ))}
                 </td>
               </tr>
-            ))}
+              {/* The fees on their own row under the package: inside the Cost column they widened the
+                  table past the page (2026-12-09) */}
+              {fees.length > 0 && (
+                <tr className="invoice-doc__fee-row" style={struck}>
+                  <td />
+                  <td colSpan={5}>
+                    {fees.map((fee) => (
+                      <div key={fee.field} className="invoice-doc__fee">
+                        + <bdi>{fee.label}</bdi>: {money(fee.amount)} {fee.currency}{fee.paidUSD !== undefined ? ` (${money(fee.paidUSD)} USD)` : ''}
+                      </div>
+                    ))}
+                  </td>
+                </tr>
+              )}
+              </Fragment>);
+            })}
           </tbody>
         </table>
       ) : (

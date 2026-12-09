@@ -254,7 +254,7 @@ const UserInvoices = ({ customerId, onInvoiceCanceled }: Props) => {
                           {pkg.boxesCount && pkg.boxesCount !== '-' ? `, ${pkg.boxesCount} boxes` : ''}
                         </span>
                         <span className="invoice-card__pkg-cost">{formatMoney(pkg.cost || 0, invoice.currency)}</span>
-                        {packageFeesText(pkg) && <span className="invoice-card__pkg-meta">رسوم: {packageFeesText(pkg)}</span>}
+                        {packageFeesText(pkg) && <span className="invoice-card__pkg-fees" dir="rtl">رسوم: {packageFeesText(pkg)}</span>}
                       </li>
                     ))}
                   </ul>

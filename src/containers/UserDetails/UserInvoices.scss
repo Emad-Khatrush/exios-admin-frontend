@@ -162,7 +162,8 @@
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:
         'tracking cost'
-        'meta cost';
+        'meta cost'
+        'fees fees';
       column-gap: 12px;
       padding: 8px 0;
       border-top: 1px solid var(--iv-line);
@@ -181,6 +182,16 @@
     grid-area: meta;
     font-size: 0.75rem;
     color: var(--iv-muted);
+  }
+
+  // The package's fees on their own line under it (they overlapped the size before)
+  &__pkg-fees {
+    grid-area: fees;
+    margin-top: 2px;
+    font-size: 0.75rem;
+    color: var(--iv-muted);
+    text-align: start;
+    overflow-wrap: anywhere;
   }
 
   &__pkg-cost {

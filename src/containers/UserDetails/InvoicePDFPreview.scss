@@ -125,7 +125,10 @@
   }
 
   &__plus { font-weight: 500; color: var(--iv-muted); }
-  &__fee { font-weight: 400; font-size: 0.85em; color: var(--iv-muted); white-space: nowrap; }
+  &__fee { font-weight: 400; font-size: 0.85em; color: var(--iv-muted); overflow-wrap: anywhere; }
+  // A package with fees: its row and the fees row under it read as one line item
+  &__table tr.has-fees td { border-bottom: 0; padding-bottom: 2px; }
+  &__table tr.invoice-doc__fee-row td { padding-top: 0; }
 
   &__table {
     width: 100%;
