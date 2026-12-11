@@ -178,6 +178,16 @@ export const VendorsList = () => {
   );
 };
 
+// What is owed to the supplier in each document currency (owner 2026-12-11): the latest balance of
+// each currency in the movements (newest first), without the settled ones; nothing for a supplier
+// dealt with in dollars only, whose card already shows it
+export const nativeOwed = (movements?: { currency: string; balance: number }[]) => {
+  const latest = new Map<string, number>();
+  for (const row of movements || []) if (!latest.has(row.currency)) latest.set(row.currency, row.balance);
+  const owed = Array.from(latest, ([currency, balance]) => ({ currency, balance })).filter(row => row.balance);
+  return owed.every(row => row.currency === 'USD') ? [] : owed;
+};
+
 export const VendorStatement = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -212,7 +222,8 @@ export const VendorStatement = () => {
       />
       {data && (
         <StatGrid>
-          <Stat label="مستحق للمورد" value={<Money value={data.owed} />} tone={data.owed > 0 ? 'warn' : 'accent'} />
+          <Stat label="مستحق للمورد" value={<Money value={data.owed} />} tone={data.owed > 0 ? 'warn' : 'accent'}
+            hint={nativeOwed(data.currencyReport?.movements).map(row => <div key={row.currency}><Amount value={row.balance} currency={row.currency} /></div>)} />
           <Stat label="فواتير مفتوحة" value={data.openBills.length} />
           <Stat label="دفعة مقدمة لدى المورد" value={<Money value={data.advance} />} />
         </StatGrid>
@@ -279,6 +290,20 @@ export const VendorCurrencyReport = ({ report, loading }: { report: any; loading
       </TextField>
       <p className="acc-muted mt-2 mb-0">الفاتورة والدفعة تظهران بعملتيهما الأصليتين؛ لا تُطرح العملات المختلفة من بعضها. المتبقي المعادل بعملة الفاتورة محسوب بقيمتها الدفترية المسجلة، وليس بسعر اليوم. الملغى لا يدخل في الإجماليات.</p>
     </Panel>
+    {Array.from(new Set<string>(filter(report?.movements).map((row: any) => row.currency))).map(code => (
+      <Panel key={code} title={`الحركات بعملتها — ${code}`} flush>
+        <DataTable loading={loading} rows={filter(report?.movements).filter((row: any) => row.currency === code)}
+          rowKey={(row: any, index: number) => `${row._id}-${index}`}
+          rowTone={(row: any) => row.status === 'reversed' || row.reversalOf ? 'canceled' : undefined}
+          getRowHref={(row: any) => `/accounting/entries/${row._id}`} columns={[
+          { key: 'day', header: 'التاريخ', width: 110, render: (row: any) => <Ltr>{row.day}</Ltr> },
+          { key: 'number', header: 'البيان', render: (row: any) => <><div>{row.description}</div><Sub><Ltr>{row.number}</Ltr> · {EVENT_LABELS[row.eventType] || row.eventType}</Sub>{row.reversalOf ? <Badge tone="muted">قيد عكسي</Badge> : row.status === 'reversed' ? <Badge tone="muted">ملغى</Badge> : null}</> },
+          { key: 'billed', header: 'مطالبات / تسويات', numeric: true, render: (row: any) => row.billed ? <Amount value={row.billed} currency={code} /> : '' },
+          { key: 'paid', header: 'مدفوعات / تسويات', numeric: true, render: (row: any) => row.paid ? <Amount value={row.paid} currency={code} /> : '' },
+          { key: 'balance', header: 'الرصيد المستحق', numeric: true, render: (row: any) => <strong><Amount value={row.balance} currency={code} /></strong> },
+        ]} />
+      </Panel>
+    ))}
     <Panel title="الإجماليات حسب العملة" flush>
       <DataTable loading={loading} rows={filter(report?.totals)} rowKey={(row: any) => row.currency} empty={{ title: 'لا توجد مستندات فعّالة بهذه العملة' }} columns={[
         { key: 'currency', header: 'العملة', render: (row: any) => <Ltr>{row.currency}</Ltr> },

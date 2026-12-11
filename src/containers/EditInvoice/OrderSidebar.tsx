@@ -13,6 +13,7 @@ import FilesPreviewers from '../../components/FilesPreviewers/FilesPreviewers';
 import ActivityMessagePicker from '../../components/TransferOrdersList/ActivityMessagePicker';
 import { specialPriceMessage } from '../../utils/specialPrices';
 import { shippingPriceCountry } from '../../utils/shipmentPrices';
+import { WhatsappEvent, whatsappEventText } from './whatsappEvents';
 
 type Toast = (type: 'success' | 'error', message: string) => void;
 
@@ -115,6 +116,14 @@ const Whatsapp = ({ order, disabled, toast }: Pick<Props, 'order' | 'disabled' |
     setIsLoadingPrices(false);
     return () => { priceRequest.current++; };
   }, [order._id]);
+  // What happened to WhatsApp lately (disconnects and their reasons), shown with the QR
+  const [events, setEvents] = useState<WhatsappEvent[]>([]);
+  useEffect(() => {
+    if (!showQr) return;
+    let active = true;
+    api.get('whatsapp/status').then((res: any) => { if (active) setEvents(res.data?.events || []); }).catch(() => {});
+    return () => { active = false; };
+  }, [showQr]);
   const messages = customerMessages(order);
   const chooseMessage = (text: string) => {
     priceRequest.current++;
@@ -217,6 +226,16 @@ const Whatsapp = ({ order, disabled, toast }: Pick<Props, 'order' | 'disabled' |
           </div>
         </div>
         {showQr && (qrCode ? <QRCode value={qrCode} /> : <p className="op-muted">Press Get QR to load the code.</p>)}
+        {showQr && events.length > 0 && (
+          <div dir="rtl">
+            <strong>آخر أحداث الواتساب</strong>
+            <ul className="op-muted" style={{ margin: 0, paddingInlineStart: 18 }}>
+              {events.slice(0, 10).map((event, index) => (
+                <li key={`${event.at}-${index}`}>{event.at ? `${new Date(event.at).toLocaleString('ar-LY')}: ` : ''}{whatsappEventText(event)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </Panel>
   );
