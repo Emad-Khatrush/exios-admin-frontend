@@ -81,6 +81,7 @@
   .xt-filters button span { padding: 0 6px; min-width: 24px; text-align: center; border-radius: 5px; background: #172b4209; color: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
   .xt-filters button.is-active span { background: #ffffff20; }
   .xt-filters button.xt-filter-finished { margin-inline-start: auto; border-color: var(--xt-line); }
+  .xt-filters button.xt-filter-missing:not(.is-active) { color: var(--xt-danger); }
   .xt-count-error { margin-top: 12px; color: var(--xt-warning); font-size: 13px; }
   .xt-count-error button { border: 0; background: transparent; color: inherit; font-weight: 600; text-decoration: underline; padding: 8px; min-height: 44px; }
   .xt-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 28px 0 16px; }
@@ -199,6 +200,8 @@
   .xt-problem-note { display: flex; align-items: start; gap: 12px; }
   .xt-problem-note svg { margin-top: 3px; }
   .xt-problem-note p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .xt-lost-note p { color: var(--xt-ink, #18212b); }
+  .xt-lost-note small { display: block; margin-top: 4px; font-size: 12px; opacity: 0.8; }
   .xt-order-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 24px; background: var(--xt-sunken); border-top: 1px solid var(--xt-line); font-size: 12px; color: var(--xt-muted); }
   .xt-order-footer > span { display: inline-flex; align-items: center; gap: 6px; }
   .xt-order-footer > div { display: flex; align-items: center; gap: 12px; }

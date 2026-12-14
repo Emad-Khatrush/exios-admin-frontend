@@ -631,6 +631,8 @@ export class EditInvoice extends Component<Props, State> {
               onUploadPackageFiles={this.uploadPackageFiles}
               onDeletePackageFile={this.deletePackageFile}
               onSavePackageFees={this.savePackageFees}
+              lostDisabled={locked || hasChanges}
+              onLostChanged={async () => { await this.reloadOrder({ rows: true }); this.toast('success', 'تم حفظ حالة الطرد'); }}
             />
             <div className="op-savebar">
               <span className={hasChanges ? 'op-savebar__dirty' : 'op-muted'}>{order.isCanceled ? 'A cancelled order cannot be changed.' : hasChanges ? 'You have unsaved changes.' : 'No changes to save.'}</span>

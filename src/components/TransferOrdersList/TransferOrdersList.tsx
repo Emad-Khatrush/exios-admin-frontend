@@ -33,7 +33,12 @@ import { AiOutlineInbox, AiOutlineSearch } from 'react-icons/ai';
 import ActivityDialog from './ActivityDialog';
 import EditPackageWeight from './EditPackageWeight';
 import { calculateMinTotalPrice } from '../../utils/methods';
-import { DELIVERY_LABELS, DeliveryFilter, filterInventory, LIBYA_LABELS, LibyaFilter } from './inventoryFilters';
+import { countMissing, DELIVERY_LABELS, DeliveryFilter, filterInventory, isMissing, LIBYA_LABELS, LibyaFilter, LostFilter } from './inventoryFilters';
+import { useSelector } from 'react-redux';
+import { MdReportProblem } from 'react-icons/md';
+import LostPackageDialog, { PackageRef } from '../LostPackage/LostPackageDialog';
+import { canReportLost, openLostReport } from '../LostPackage/lostPackage';
+import { useStaffAccess } from '../../utils/useStaffAccess';
 
 // Each row is one package. An order can have several packages, so the order _id alone is not
 // unique: duplicate React keys left old rows on screen after the search results changed.
@@ -192,9 +197,18 @@ type OrderRowProps = {
   onToggle: () => void
   labelId: string
   detailed?: boolean
+  // A package reported lost: its «وُجد» button (owner 2026-12-14)
+  onFound?: () => void
 }
 
-const OrderRow = ({ order, checked, onToggle, labelId, detailed }: OrderRowProps) => {
+// Clicks inside a row's own controls must not tick the row
+const stopRow = {
+  onClick: (e: React.MouseEvent) => e.stopPropagation(),
+  onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
+  onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation(),
+};
+
+const OrderRow = ({ order, checked, onToggle, labelId, detailed, onFound }: OrderRowProps) => {
   const pkg = order?.paymentList?.deliveredPackages;
   const status = order?.paymentList?.status;
   const volumetric = !!pkg?.volumetric?.enabled;
@@ -258,6 +272,7 @@ const OrderRow = ({ order, checked, onToggle, labelId, detailed }: OrderRowProps
             <StatusTag label={status?.arrivedLibya ? 'وصلت ليبيا' : 'لم تصل ليبيا'} tone={status?.arrivedLibya ? 'positive' : 'neutral'} />
           )}
           {detailed && status?.received && <StatusTag label="تم التسليم" tone="accent" />}
+          {detailed && isMissing(order) && <StatusTag label="مفقودة" tone="danger" />}
           {volumetric && <StatusTag label="وزن حجمي" tone="volumetric" />}
           {order?.shippingBlocked && <StatusTag label="ممنوعة من الشحن" tone="danger" />}
         </Stack>
@@ -290,6 +305,30 @@ const OrderRow = ({ order, checked, onToggle, labelId, detailed }: OrderRowProps
             {meta.join('  ·  ')}
           </Typography>
         )}
+
+        {detailed && (() => {
+          const lost = openLostReport(order?.paymentList);
+          if (!lost) return null;
+          return (
+            <Box sx={{ mt: 1, p: 1, borderRadius: 1.5, bgcolor: alpha('#a1251b', 0.06), borderInlineStart: '3px solid #a1251b', display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                {lost.details && <Typography dir="auto" sx={{ fontSize: 12.5, color: 'text.primary', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{lost.details}</Typography>}
+                {(lost.reportedByName || lost.reportedAt) && (
+                  <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.25 }}>
+                    {lost.reportedByName && `بلّغ عنها ${lost.reportedByName}`}{lost.reportedAt && ` · ${moment(lost.reportedAt).format('DD/MM/YYYY HH:mm')}`}
+                  </Typography>
+                )}
+              </Box>
+              {onFound && (
+                <Box sx={{ flexShrink: 0 }} {...stopRow}>
+                  <Button size="small" variant="outlined" color="success" disableElevation sx={{ borderRadius: 1.5, fontSize: 12, py: 0.25 }} onClick={onFound}>
+                    وُجد
+                  </Button>
+                </Box>
+              )}
+            </Box>
+          );
+        })()}
       </Box>
     </ListItemButton>
   );
@@ -351,6 +390,10 @@ const TransferOrdersList = (props: Props) => {
   const [ officeFilter, setOfficeFilter ] = React.useState<string[]>([]);
   const [ deliveryFilter, setDeliveryFilter ] = React.useState<DeliveryFilter>('all');
   const [ libyaFilter, setLibyaFilter ] = React.useState<LibyaFilter>('all');
+  const [ lostFilter, setLostFilter ] = React.useState<LostFilter>('all');
+  const [ lostDialog, setLostDialog ] = React.useState<{ mode: 'lost' | 'found', packages: PackageRef[], label?: string } | null>(null);
+  const roles = useSelector((state: any) => state.session?.account?.roles);
+  const mayReportLost = canReportLost(roles, useStaffAccess());
   const [ sortBy,setSortBy ] = React.useState<'none' | 'name' | 'customerId'>('none');
   const [ sortDir, setSortDir ] = React.useState<'asc' | 'desc'>('asc');
 
@@ -381,9 +424,13 @@ const TransferOrdersList = (props: Props) => {
   // What قائمة الجرد shows under its filters. The actions (WhatsApp, status, remove, warehouse) act
   // only on the selected ones shown here: a package selected before a filter hid it is left out
   // (2026-12-09: a message filtered to some customers went to the whole trip).
-  const visibleRight = filterInventory(right, { search: rightSearch, offices: officeFilter, delivery: deliveryFilter, libya: libyaFilter });
+  const visibleRight = filterInventory(right, { search: rightSearch, offices: officeFilter, delivery: deliveryFilter, libya: libyaFilter, lost: lostFilter });
+  const missingCount = countMissing(right);
+  const refOf = (order: any): PackageRef => ({ orderId: String(order?._id), packageId: String(order?.paymentList?._id) });
   const leftChecked = intersection(checked, left);
   const rightChecked = intersection(checked, visibleRight);
+  // Packages already reported lost are not reported again
+  const toReportLost = (rightChecked as any[]).filter((order) => !isMissing(order));
 
   // المكاتب/الوجهات المتوفرة فعلياً داخل قائمة الجرد الحالية (shipment.toWhere)
   const availableOffices = React.useMemo(() => {
@@ -650,7 +697,7 @@ const TransferOrdersList = (props: Props) => {
 
   const customListForChosen = (title: string, items: readonly number[]) => {
     const filteredItems = sortOrders(visibleRight);
-    const isFiltered = !!rightSearch || officeFilter.length > 0 || deliveryFilter !== 'all' || libyaFilter !== 'all';
+    const isFiltered = !!rightSearch || officeFilter.length > 0 || deliveryFilter !== 'all' || libyaFilter !== 'all' || lostFilter !== 'all';
     const selectedCount = numberOfChecked(filteredItems);
     const hasActiveChips = isFiltered || sortBy !== 'none';
 
@@ -775,6 +822,23 @@ const TransferOrdersList = (props: Props) => {
             </FormControl>
           </Stack>
 
+          {/* Lost packages: offered only when the trip has some */}
+          {(missingCount > 0 || lostFilter !== 'all') && (
+            <Stack direction="row" sx={{ mt: 1 }}>
+              <Chip
+                size="small"
+                clickable
+                color="error"
+                variant={lostFilter === 'missing' ? 'filled' : 'outlined'}
+                icon={<MdReportProblem />}
+                label={`مفقودة (${missingCount})`}
+                onClick={() => setLostFilter(lostFilter === 'missing' ? 'all' : 'missing')}
+                aria-pressed={lostFilter === 'missing'}
+                sx={{ borderRadius: 1 }}
+              />
+            </Stack>
+          )}
+
           {hasActiveChips && (
             <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ mt: 1, rowGap: 0.5 }}>
               {rightSearch && (
@@ -795,6 +859,9 @@ const TransferOrdersList = (props: Props) => {
               {libyaFilter !== 'all' && (
                 <Chip size="small" sx={{ borderRadius: 1 }} label={LIBYA_LABELS[libyaFilter]} onDelete={() => setLibyaFilter('all')} />
               )}
+              {lostFilter !== 'all' && (
+                <Chip size="small" sx={{ borderRadius: 1 }} label="مفقودة فقط" onDelete={() => setLostFilter('all')} />
+              )}
               {sortBy !== 'none' && (
                 <Chip
                   size="small"
@@ -805,7 +872,7 @@ const TransferOrdersList = (props: Props) => {
               )}
               <Button
                 size="small"
-                onClick={() => { setRightSearch(''); setOfficeFilter([]); setDeliveryFilter('all'); setLibyaFilter('all'); setSortBy('none'); }}
+                onClick={() => { setRightSearch(''); setOfficeFilter([]); setDeliveryFilter('all'); setLibyaFilter('all'); setLostFilter('all'); setSortBy('none'); }}
                 sx={{ minWidth: 0, px: 0.75, fontSize: 12, color: 'text.secondary' }}
               >
                 مسح الكل
@@ -828,6 +895,9 @@ const TransferOrdersList = (props: Props) => {
                 onToggle={handleToggle(order)}
                 labelId={`transfer-list-chosen-item-${packageKey(order)}-label`}
                 detailed
+                onFound={mayReportLost && isMissing(order)
+                  ? () => setLostDialog({ mode: 'found', packages: [refOf(order)], label: order?.paymentList?.deliveredPackages?.trackingNumber || order?.orderId })
+                  : undefined}
               />
             ))
           )}
@@ -976,6 +1046,17 @@ const TransferOrdersList = (props: Props) => {
             onClick={updateSelectedOrdersStatusWithConfirm}
             disabled={rightChecked.length === 0}
           />
+          {mayReportLost && (
+            <ActionButton
+              icon={<MdReportProblem />}
+              label="مفقودة"
+              tooltip="الإبلاغ عن العناصر المحددة كطرود مفقودة مع كتابة التفاصيل"
+              tone="danger"
+              count={toReportLost.length}
+              onClick={() => setLostDialog({ mode: 'lost', packages: toReportLost.map(refOf) })}
+              disabled={toReportLost.length === 0}
+            />
+          )}
           <ActionButton
             icon={<FaWhatsapp />}
             label="واتساب"
@@ -1066,6 +1147,26 @@ const TransferOrdersList = (props: Props) => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {lostDialog && (
+        <LostPackageDialog
+          mode={lostDialog.mode}
+          packages={lostDialog.packages}
+          label={lostDialog.label}
+          source="trip"
+          tripId={props.inventory?._id}
+          open
+          onClose={() => setLostDialog(null)}
+          onDone={() => {
+            const mode = lostDialog.mode;
+            setLostDialog(null);
+            if (mode === 'lost') setChecked([]);
+            setIsSucceed(true);
+            setShowResponseMessage(mode === 'lost' ? 'تم تسجيل الطرود كمفقودة' : 'تم تسجيل أن الطرد وُجد');
+            props.fetchSelectedOrders?.();
+          }}
+        />
+      )}
 
       <Snackbar
         open={!!showResponseMessage}

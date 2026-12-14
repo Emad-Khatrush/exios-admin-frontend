@@ -257,6 +257,21 @@ $danger-soft: #fdecea;
 
   &__charge { color: $accent !important; }
 
+  // A package reported lost (owner 2026-12-14): what happened, who reported it and when
+  &__lost {
+    display: grid;
+    gap: 4px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    background: $danger-soft;
+    border-inline-start: 3px solid $danger;
+    border-radius: 8px;
+
+    strong { font-size: 13px; color: $danger; }
+    p { margin: 0; font-size: 13px; line-height: 1.6; color: $ink; white-space: pre-wrap; overflow-wrap: anywhere; }
+    span { font-size: 12px; color: $muted; }
+  }
+
   &__note {
     display: flex;
     gap: 6px;

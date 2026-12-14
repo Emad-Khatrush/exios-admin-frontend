@@ -27,6 +27,9 @@ import PackageDialog, { CLOSED_PACKAGE, PackageDraft, reportPackageField } from 
 import { LIBYAN_CITIES, ORIGIN_COUNTRIES, OrderKind, PACKAGE_STEPS, PURCHASE_CURRENCIES, SHIPMENT_METHODS, apiErrorMessage, toDate, unitForMethod } from './constants';
 import { Checkpoints, ComboField, NUMBER_INPUT, OrderKindPicker, RemoveRowButton, Section, SelectField, ToggleChip, blurOnWheel, formatMoney, packageFees, packageFigures, packageTotal, PackagesSummary, totalText } from './parts';
 import { useOffices } from '../../utils/useOffices';
+import { useStaffAccess } from '../../utils/useStaffAccess';
+import LostPackageDialog from '../LostPackage/LostPackageDialog';
+import { canReportLost, openLostReport } from '../LostPackage/lostPackage';
 import './InvoiceForm.scss';
 
 type Props = {
@@ -57,6 +60,10 @@ type Props = {
   onDeletePackageFile?: (file: any, packageId: string) => Promise<any[]>
   // The fees of a delivered package, saved on their own (see PackageDialog)
   onSavePackageFees?: (packageId: string, fees: any) => Promise<string | void>
+  // Lost packages (owner 2026-12-14), saved on their own: reported lost or found, then the page reloads.
+  // Off while the form has unsaved changes (the reload would drop them)
+  onLostChanged?: () => Promise<void> | void
+  lostDisabled?: boolean
 }
 
 const rowKey = (row: any, index: number) => row?._id || row?.index || index;
@@ -101,6 +108,8 @@ const InvoiceForm = (props: Props) => {
   const [packageDialog, setPackageDialog] = useState<PackageDraft>(CLOSED_PACKAGE);
   // The row whose note is being written, and the text so far
   const [noteDialog, setNoteDialog] = useState<{ index: number, text: string } | null>(null);
+  const [lostDialog, setLostDialog] = useState<{ mode: 'lost' | 'found', packageId: string, label: string } | null>(null);
+  const mayReportLost = canReportLost(roles, useStaffAccess()) && !!props.invoice?._id && !!props.onLostChanged;
   // The purchase link whose photos and files are open
   const [filesDialog, setFilesDialog] = useState<{ index: number, _id?: string, images: any[] } | null>(null);
   const filesRef = useRef();
@@ -511,6 +520,7 @@ const InvoiceForm = (props: Props) => {
                   {payment.freeShippingOffer?.enabled && <Badge text="شحن مجاني ضمن عرض الشراء" color="success" />}
                   {/* Compensated from the order's accounting tab: lost (closed), or damaged, closed or still open */}
                   {details.compensation?.type && <Badge text={`تم التعويض · ${details.compensation.type === 'lost' ? 'مفقود' : 'تالف جزئياً'}${details.compensation.closed ? ' · مُقفل' : ''}`} color={details.compensation.type === 'lost' ? 'danger' : 'warning'} />}
+                  {payment?.mark === 'missing' && <Badge text="مفقود" color="danger" />}
                   {details.locationPlace && <Badge text={details.locationPlace} color="warning" />}
                   {payment?.flight && <a href={`/inventory/${payment.flight._id}/edit`} target="_blank" rel="noreferrer"><Badge text={payment.flight.voyage} color="sky" /></a>}
                   {hidden && <Badge text="Hidden from customer" color="danger" />}
@@ -518,6 +528,11 @@ const InvoiceForm = (props: Props) => {
                 <div className="of-package__actions">
                   {images}
                   {noteButton}
+                  {mayReportLost && payment?._id && (payment?.mark === 'missing'
+                    ? <Button variant="outlined" color="success" size="small" type="button" disabled={props.lostDisabled} title={props.lostDisabled ? 'احفظ التعديلات أولاً' : undefined}
+                        onClick={() => setLostDialog({ mode: 'found', packageId: payment._id, label: details.trackingNumber || `Package ${index + 1}` })}>وُجد</Button>
+                    : !stepDone(payment, 'received') && <Button variant="outlined" color="error" size="small" type="button" disabled={props.lostDisabled || isCanceled} title={props.lostDisabled ? 'احفظ التعديلات أولاً' : undefined}
+                        onClick={() => setLostDialog({ mode: 'lost', packageId: payment._id, label: details.trackingNumber || `Package ${index + 1}` })}>إبلاغ مفقود</Button>)}
                   <Button variant="contained" size="small" type="button" startIcon={<MdOutlineEdit />} onClick={() => openPackage(payment, index)}>Details</Button>
                   {remove}
                 </div>
@@ -537,6 +552,16 @@ const InvoiceForm = (props: Props) => {
                 {deliveredAt && stepDone(payment, 'received') && <div><dt>Delivered</dt><dd><BsCheck2Circle /> {moment(deliveredAt).format('DD/MM/YYYY HH:mm')}</dd></div>}
               </dl>
 
+              {(() => {
+                const lost = openLostReport(payment);
+                return lost && (
+                  <div className="of-package__lost" dir="rtl">
+                    <strong>طرد مفقود</strong>
+                    {lost.details && <p dir="auto">{lost.details}</p>}
+                    {(lost.reportedByName || lost.reportedAt) && <span>{lost.reportedByName && `بلّغ عنه ${lost.reportedByName}`}{lost.reportedAt && ` · ${moment(lost.reportedAt).format('DD/MM/YYYY HH:mm')}`}</span>}
+                  </div>
+                );
+              })()}
               {note}
               {hasLinks && linkField}
             </article>
@@ -609,6 +634,21 @@ const InvoiceForm = (props: Props) => {
       </Dialog>
 
       <FileViewer open={!!previewImages} files={previewImages} onClose={() => setPreviewImages(undefined)} />
+
+      {lostDialog && props.invoice?._id &&
+        <LostPackageDialog
+          mode={lostDialog.mode}
+          packages={[{ orderId: props.invoice._id, packageId: lostDialog.packageId }]}
+          label={lostDialog.label}
+          source="order"
+          open
+          onClose={() => setLostDialog(null)}
+          onDone={async () => {
+            setLostDialog(null);
+            await props.onLostChanged?.();
+          }}
+        />
+      }
     </div>
   );
 };
