@@ -11,6 +11,14 @@ const LABELS: Record<string, string> = {
   'start-failed': 'فشل التشغيل',
   'stopped-memory': 'توقف بسبب الذاكرة',
   'owner-alert': 'أُرسل تنبيه للمالك',
+  // each step of a start, and the server's own starts and stops (2026-12-14)
+  authenticated: 'تم الدخول',
+  loading: 'تحميل',
+  state: 'حالة',
+  'backup-restart': 'إعادة تشغيل يومية للنسخ الاحتياطي',
+  'server-start': 'بدأ الخادم',
+  'server-stop': 'توقف الخادم بشكل طبيعي',
+  'server-crash': 'توقف الخادم بسبب خطأ',
 };
 
 export const whatsappEventText = ({ type, detail }: WhatsappEvent) =>
