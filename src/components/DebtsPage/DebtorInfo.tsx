@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
-import { Check, Copy, Phone } from 'lucide-react';
+import React from 'react'
+import { Link } from 'react-router-dom';
+import { ExternalLink, Phone } from 'lucide-react';
 import { getInitials } from './wrapper-util';
 
 type Props = {
@@ -7,21 +8,12 @@ type Props = {
   lastName?: string
   phoneNumber: string | number
   customerId: string
+  // The customer's _id: the code opens their profile
+  userId?: string
 }
 
 const DebtorInfo = (props: Props) => {
-  const { firstName, lastName, phoneNumber, customerId } = props;
-  const [copied, setCopied] = useState(false);
-
-  const copyCustomerId = async () => {
-    try {
-      await navigator.clipboard.writeText(customerId);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch (error) {
-      console.log(error);
-    }
-  }
+  const { firstName, lastName, phoneNumber, customerId, userId } = props;
 
   return (
     <div className="debtor-head">
@@ -37,17 +29,13 @@ const DebtorInfo = (props: Props) => {
         }
       </div>
 
-      {customerId &&
-        <button
-          type="button"
-          className="debtor-code"
-          onClick={copyCustomerId}
-          title="Copy customer code"
-        >
-          {customerId}
-          {copied ? <Check size={13} strokeWidth={2.5} /> : <Copy size={13} strokeWidth={2} />}
-        </button>
-      }
+      {customerId && (userId
+        ? <Link className="debtor-code" to={`/user/${userId}`} title="Open customer profile" aria-label={`${customerId} — open customer profile`}>
+            {customerId}
+            <ExternalLink size={13} strokeWidth={2} />
+          </Link>
+        : <span className="debtor-code">{customerId}</span>
+      )}
     </div>
   )
 }

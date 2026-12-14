@@ -491,9 +491,11 @@ $debt-radius-sm: 8px;
   border: 1px solid $debt-line;
   border-radius: 999px;
   cursor: pointer;
+  text-decoration: none;
 
   svg { color: $debt-faint; }
-  &:hover { border-color: $debt-line-strong; svg { color: $debt-accent; } }
+  &:hover { color: $debt-accent; border-color: $debt-line-strong; svg { color: $debt-accent; } }
+  &:not(a) { cursor: default; }
 }
 
 .debtor-total {
@@ -699,6 +701,22 @@ $debt-radius-sm: 8px;
   border-radius: $debt-radius-sm;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+// Each change of the office that follows the debt
+.debt-office-log {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: $debt-muted;
+
+  li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  svg { color: $debt-faint; flex-shrink: 0; }
+  bdi { color: $debt-ink; font-weight: 600; text-transform: capitalize; }
+  time { color: $debt-faint; }
 }
 
 .debt-payments-toggle {

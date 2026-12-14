@@ -26,6 +26,18 @@ export const canManageAllDebts = (
   access: { full: boolean, configured: boolean, permissions: string[] },
 ) => !!(roles?.isAdmin || roles?.isAccountant || access.full || (access.configured && access.permissions.includes('debts')));
 
+// Changing the office that follows a debt: admins, accountants and cashiers (owner 2026-12-14), as
+// the API decides it: a configured staff member by the type saved for them, otherwise the old
+// accountant role
+export const canChangeDebtOffice = (
+  roles: { isAdmin?: boolean, isAccountant?: boolean, [role: string]: any } | undefined,
+  access: { full: boolean, configured: boolean, kind?: string | null },
+) => {
+  if (roles?.isAdmin || access.full) return true;
+  if (access.configured) return ['accountant', 'cashier'].includes(access.kind || '');
+  return !!roles?.isAccountant;
+};
+
 // The most a payment on a debt can be, in the currency it is paid in. The API turns a payment in
 // another currency back into the debt's currency (amount ÷ rate) and refuses more than what is
 // left, so this is rounded down to the cent. null: another currency and no rate typed yet.

@@ -12,6 +12,8 @@ export type StaffAccess = {
   full: boolean,
   isOwner: boolean,
   configured: boolean,
+  // The staff type saved in Settings > Permissions (accountant, cashier...); null when not configured
+  kind?: string | null,
   canManage: boolean,
   permissions: string[],
   can: (...keys: string[]) => boolean,
@@ -32,6 +34,7 @@ const load = (userId: string): Promise<Loaded> => {
       full: !!res.data.full,
       isOwner: !!res.data.isOwner,
       configured: !!res.data.configured,
+      kind: res.data.kind || null,
       canManage: !!res.data.canManage,
       permissions: res.data.permissions || [],
     }))

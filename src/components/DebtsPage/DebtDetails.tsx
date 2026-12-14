@@ -29,6 +29,7 @@ const DebtDetails = (props: Props) => {
         lastName={userOwnDebt?.owner?.lastName}
         phoneNumber={userOwnDebt?.owner?.phone}
         customerId={userOwnDebt?.owner?.customerId}
+        userId={userOwnDebt?.owner?._id}
       />
 
       <div className="debtor-total">

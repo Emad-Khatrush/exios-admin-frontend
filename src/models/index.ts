@@ -487,6 +487,8 @@ export type Debt = {
   }
   // On a 'lost' debt created by a manual closure: the debt it was written off from
   sourceBalance?: string
+  // Each change of the office that follows the debt (the entries in the books keep theirs)
+  officeHistory?: { from: string, to: string, by?: { _id: string, firstName: string, lastName: string } | string, at: Date }[]
   createdAt: Date,
   updatedAt: Date
 }

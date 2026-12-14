@@ -2,6 +2,7 @@ import moment from 'moment';
 import { Debt } from '../../models'
 import CreateDebtHistoryDialog from './CreateDebtHistoryDialog';
 import CloseDebtDialog from './CloseDebtDialog';
+import ChangeDebtOfficeDialog from './ChangeDebtOfficeDialog';
 import DeleteDebtDialog from './DeleteDebtDialog';
 import CancelDebtPaymentDialog, { canCancelDebtPayment } from './CancelDebtPaymentDialog';
 import { useState } from 'react';
@@ -10,9 +11,9 @@ import FileViewer from '../FileViewer/FileViewer';
 import { useSelector } from 'react-redux';
 import api from '../../api';
 import { convertGoogleStorageUrl } from '../../utils/methods';
-import { canManageAllDebts, DEBT_STATUS_LABELS, DEBT_TYPE_LABELS, debtPaidAmount, formatAmount } from './wrapper-util';
+import { canChangeDebtOffice, canManageAllDebts, DEBT_STATUS_LABELS, DEBT_TYPE_LABELS, debtPaidAmount, formatAmount } from './wrapper-util';
 import { useStaffAccess } from '../../utils/useStaffAccess';
-import { Building2, CheckCircle2, ChevronDown, CircleAlert, ExternalLink, HandCoins, Lock, ShieldCheck, Trash2, Undo2 } from 'lucide-react';
+import { Building2, CheckCircle2, ChevronDown, CircleAlert, ExternalLink, HandCoins, Lock, Pencil, ShieldCheck, Trash2, Undo2 } from 'lucide-react';
 
 type Props = {
   debt: Debt
@@ -34,6 +35,7 @@ const DebtHistory = (props: Props) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
+  const [officeOpen, setOfficeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelPayment, setCancelPayment] = useState<any>();
   const [alert, setAlert] = useState({
@@ -46,7 +48,11 @@ const DebtHistory = (props: Props) => {
   const isAdmin = !!roles?.isAdmin;
   const allowViewHiddenFields = isAdmin || !!roles?.isAccountant;
   // Closing a debt manually goes with the «الديون» permission, as the API allows
-  const canManageDebts = canManageAllDebts(roles, useStaffAccess());
+  const staffAccess = useStaffAccess();
+  const canManageDebts = canManageAllDebts(roles, staffAccess);
+  // Changing the office that follows the debt: admin, accountant and cashier (owner 2026-12-14)
+  const canChangeOffice = canChangeDebtOffice(roles, staffAccess);
+  const officeChanges = debt.officeHistory || [];
 
   const handleChange = (event: any) => setForm({ ...form, [event.target.name]: event.target.value })
 
@@ -123,6 +129,16 @@ const DebtHistory = (props: Props) => {
         </div>
 
         <div className='debt-actions'>
+        {canChangeOffice &&
+          <button
+            className='debts-btn is-ghost is-small'
+            onClick={() => setOfficeOpen(true)}
+            title='Change the office that follows this debt'
+          >
+            <Pencil size={14} strokeWidth={2} />
+            Edit
+          </button>
+        }
         {isOwed &&
           <button
             className='debts-btn is-primary is-small'
@@ -213,6 +229,21 @@ const DebtHistory = (props: Props) => {
 
       {debt.notes &&
         <p className='debt-notes' dir='auto'>{debt.notes}</p>
+      }
+
+      {officeChanges.length > 0 &&
+        <ul className='debt-office-log' dir='rtl'>
+          {officeChanges.map((change, index) => {
+            const by = change.by && typeof change.by === 'object' ? `${change.by.firstName || ''} ${change.by.lastName || ''}`.trim() : '';
+            return (
+              <li key={index}>
+                <Building2 size={12} strokeWidth={2} />
+                <span>نُقل من <bdi>{change.from}</bdi> إلى <bdi>{change.to}</bdi>{by && <> بواسطة {by}</>}</span>
+                {change.at && <time dir='ltr'>{moment(change.at).format('DD/MM/YYYY hh:mm A')}</time>}
+              </li>
+            );
+          })}
+        </ul>
       }
 
       {closure &&
@@ -395,6 +426,19 @@ const DebtHistory = (props: Props) => {
           onClose={() => setCloseOpen(false)}
           onClosed={() => {
             setCloseOpen(false);
+            props.fetchData();
+          }}
+        />
+      }
+
+      {canChangeOffice &&
+        <ChangeDebtOfficeDialog
+          debt={debt}
+          open={officeOpen}
+          onClose={() => setOfficeOpen(false)}
+          onChanged={() => {
+            setOfficeOpen(false);
+            showAlert('تم تغيير مكتب الدين');
             props.fetchData();
           }}
         />
