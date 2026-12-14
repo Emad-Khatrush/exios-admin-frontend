@@ -1046,17 +1046,6 @@ const TransferOrdersList = (props: Props) => {
             onClick={updateSelectedOrdersStatusWithConfirm}
             disabled={rightChecked.length === 0}
           />
-          {mayReportLost && (
-            <ActionButton
-              icon={<MdReportProblem />}
-              label="مفقودة"
-              tooltip="الإبلاغ عن العناصر المحددة كطرود مفقودة مع كتابة التفاصيل"
-              tone="danger"
-              count={toReportLost.length}
-              onClick={() => setLostDialog({ mode: 'lost', packages: toReportLost.map(refOf) })}
-              disabled={toReportLost.length === 0}
-            />
-          )}
           <ActionButton
             icon={<FaWhatsapp />}
             label="واتساب"
@@ -1077,6 +1066,18 @@ const TransferOrdersList = (props: Props) => {
             }}
             disabled={rightChecked.length !== 1}
           />
+          {/* Last of the selected-orders actions (owner 2026-12-14) */}
+          {mayReportLost && (
+            <ActionButton
+              icon={<MdReportProblem />}
+              label="مفقودة"
+              tooltip="الإبلاغ عن العناصر المحددة كطرود مفقودة مع كتابة التفاصيل"
+              tone="danger"
+              count={toReportLost.length}
+              onClick={() => setLostDialog({ mode: 'lost', packages: toReportLost.map(refOf) })}
+              disabled={toReportLost.length === 0}
+            />
+          )}
 
           <Divider sx={{ gridColumn: '1 / -1', my: 0.75 }} />
           <Box sx={{ gridColumn: '1 / -1' }}><RailLabel>نقل إلى مخزن</RailLabel></Box>

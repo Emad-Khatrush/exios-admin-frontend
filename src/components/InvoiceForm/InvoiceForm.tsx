@@ -527,12 +527,12 @@ const InvoiceForm = (props: Props) => {
                 </div>
                 <div className="of-package__actions">
                   {images}
-                  {noteButton}
                   {mayReportLost && payment?._id && (payment?.mark === 'missing'
                     ? <Button variant="outlined" color="success" size="small" type="button" disabled={props.lostDisabled} title={props.lostDisabled ? 'احفظ التعديلات أولاً' : undefined}
                         onClick={() => setLostDialog({ mode: 'found', packageId: payment._id, label: details.trackingNumber || `Package ${index + 1}` })}>وُجد</Button>
                     : !stepDone(payment, 'received') && <Button variant="outlined" color="error" size="small" type="button" disabled={props.lostDisabled || isCanceled} title={props.lostDisabled ? 'احفظ التعديلات أولاً' : undefined}
                         onClick={() => setLostDialog({ mode: 'lost', packageId: payment._id, label: details.trackingNumber || `Package ${index + 1}` })}>إبلاغ مفقود</Button>)}
+                  {noteButton}
                   <Button variant="contained" size="small" type="button" startIcon={<MdOutlineEdit />} onClick={() => openPackage(payment, index)}>Details</Button>
                   {remove}
                 </div>
