@@ -72,6 +72,8 @@ const EntryDetail = () => {
           {cashNet !== 0 && <Button variant="outlined" component="a" href={`/accounting/vouchers/${entry._id}`} target="_blank" rel="noreferrer">{cashNet > 0 ? 'سند قبض' : 'سند صرف'} ↗</Button>}
           {source?.cancel && entry.status === 'posted' && access.can('cancel') && <Button color="error" variant="outlined" onClick={() => setDocCancelOpen(true)}>إلغاء {source.cancel.title}</Button>}
           {source?.url && <Button variant="outlined" component="a" href={source.url} target="_blank" rel="noreferrer">فتح {source.label} ↗</Button>}
+          {/* Duplicate a manual entry into a new filled form (owner 2026-12-14), cancelled ones too */}
+          {entry.eventType === 'MANUAL' && access.can('entries') && <Button variant="outlined" component={RouterLink} to={`/accounting/entries/new?from=${entry._id}`}>Duplicate</Button>}
           {canCancel && access.can('entries') && access.can('cancel') && <Button color="error" variant="outlined" onClick={() => setCancelOpen(true)}>إلغاء القيد</Button>}
         </>}
       />

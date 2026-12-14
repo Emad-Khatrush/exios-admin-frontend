@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Autocomplete, Button, Checkbox, FormControlLabel, IconButton, MenuItem, TextField } from '@mui/material';
 import { Plus, X } from 'lucide-react';
 import { acc, errorText, newKey, todayLibya } from './accountingApi';
@@ -8,6 +8,7 @@ import { RemotePicker, userLabel } from './shared';
 import { useAccountingAccess } from './useAccountingAccess';
 import { Badge, Money, PageHeader, Panel } from './ui';
 import DayField from './DayField';
+import { entryToDraft } from './entryCopy';
 type Line = { key: string; accountId: string; side: 'debit' | 'credit'; amount: string; rate: string; office: string; partner: any; label: string; arKey: string };
 
 const blankLine = (side: 'debit' | 'credit'): Line => ({ key: newKey(), accountId: '', side, amount: '', rate: '', office: '', partner: null, label: '', arKey: '' });
@@ -44,6 +45,24 @@ const EntryForm = () => {
   const { isOwner } = useAccountingAccess();
   const [lockDate, setLockDate] = useState('');
   const [inLockedPeriod, setInLockedPeriod] = useState(false);
+  // Duplicate (owner 2026-12-14): ?from=<entry> fills the form from that manual entry, dated today
+  const [searchParams] = useSearchParams();
+  const fromId = searchParams.get('from');
+  const [copiedFrom, setCopiedFrom] = useState<{ id: string, number: string, skipped: string[] } | null>(null);
+  const filledFrom = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!fromId || isLoading || filledFrom.current === fromId) return;
+    filledFrom.current = fromId;
+    acc.get(`entries/${fromId}`).then((res: any) => {
+      const entry = res.data.entry;
+      if (entry?.eventType !== 'MANUAL') { setError('يُنسخ القيد اليدوي فقط؛ القيود التلقائية تُنشأ من مستنداتها.'); return; }
+      const draft = entryToDraft(entry, new Map(accounts.map((a) => [a._id, a])));
+      setDescription(draft.description);
+      if (draft.lines.length >= 2) setLines(draft.lines);
+      setCopiedFrom({ id: fromId, number: draft.sourceNumber, skipped: draft.skipped });
+    }).catch((err: any) => setError(errorText(err)));
+  }, [fromId, isLoading, accounts]);
 
   useEffect(() => {
     acc.get('rates/today').then((res: any) => {
@@ -101,6 +120,12 @@ const EntryForm = () => {
     <>
       <PageHeader title="قيد يدوي" subtitle="للتسويات التي لا يرحّلها النظام تلقائياً. مبالغ الحسابات بغير الدولار تُكتب بعملة الحساب وتُحوَّل بالسعر المكتوب أو سعر ذلك اليوم." />
       {error && <Alert severity="error" className="mb-3">{error}</Alert>}
+      {copiedFrom && (
+        <Alert severity="info" className="mb-3">
+          منسوخ من القيد <RouterLink className="acc-link" to={`/accounting/entries/${copiedFrom.id}`}><span dir="ltr">{copiedFrom.number}</span></RouterLink> — راجع التاريخ والمبالغ قبل الترحيل. التاريخ تاريخ اليوم، والسعر سعر اليوم ما لم تكتبه، والمطالبة تُختار من جديد.
+          {copiedFrom.skipped.length > 0 && <> الحسابات <span dir="ltr">{copiedFrom.skipped.join('، ')}</span> لم تعد تقبل القيود اليدوية: اختر حساباً لسطورها.</>}
+        </Alert>
+      )}
       <Panel>
         <div className="acc-form-grid mb-3">
           <DayField label="التاريخ" InputLabelProps={{ shrink: true }} value={date} onChange={(e) => setDate(e.target.value)} />
