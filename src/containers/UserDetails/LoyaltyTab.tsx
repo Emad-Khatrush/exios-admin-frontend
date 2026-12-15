@@ -23,9 +23,9 @@ type Props = {
 }
 
 const WAITING: Record<string, string> = {
-  payment: 'بانتظار الدفع', delivery: 'بانتظار التسليم', processing: 'تُضاف خلال ساعة',
+  payment: 'بانتظار الدفع', purchase: 'بعد الشراء', delivery: 'بانتظار التسليم', processing: 'تُضاف خلال ساعة',
 };
-const PENDING_FILTERS = ['all', 'payment', 'delivery', 'processing'];
+const PENDING_FILTERS = ['all', 'payment', 'purchase', 'delivery', 'processing'];
 const PENDING_FIRST = 5;
 
 // The history's filters (the server's ?type=)
