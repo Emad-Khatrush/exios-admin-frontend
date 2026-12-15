@@ -19,6 +19,18 @@ export type Insights = {
   method: string
 }
 
+// ملخص المبيعات (round 4): shipping revenue apart from the purchase invoices, air KG and sea CBM
+export type SalesFigures = {
+  // visits: on the totals only
+  orders: number, customers: number, newCustomers: number, visits?: number, shippingCents: number, purchaseCents: number,
+  valueCents: number, airKg: number, seaCbm: number, avgShippingPerCustomerCents: number | null,
+}
+export type SalesData = Built & {
+  period: Period, totals: SalesFigures,
+  months: (SalesFigures & { month: string })[]
+  offices: (SalesFigures & { office: string | null })[]
+}
+
 export type RepeatData = Built & {
   period: Period, customers: number, repeat: number, repeatRate: Rate, returning: number, newCustomers: number, returningRate: Rate,
   months: { month: string, customers: number, newCustomers: number, returning: number, returningRate: Rate }[]
@@ -119,6 +131,8 @@ export type CacData = Built & {
   totals: {
     marketingCents: number, giftsCents: number, commissionsCents: number, newCustomers: number, cacCents: number | null,
     cacWithCommissionsCents: number | null, value90Cents: number, avgValue90Cents: number | null, valueToCac: number | null,
+    // No marketing recorded in the period: no cost per customer (round 4)
+    noMarketing?: boolean,
   }
   months: { month: string, marketingCents: number, giftsCents: number, commissionsCents: number, freeShippingCents: number, newCustomers: number, cacCents: number | null, avgValue90Cents: number | null }[]
   note?: string

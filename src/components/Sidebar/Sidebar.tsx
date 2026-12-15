@@ -1,79 +1,181 @@
-import React from "react";
-
-import { NavLink } from 'react-router-dom';
-import { isMobile } from 'react-device-detect';
-import { connect } from "react-redux";
-import { closeSidebar } from "../../actions/nav";
-import { Account } from "../../models";
-import getRoutes from "./routes";
-import { StaffAccess, useStaffAccess } from "../../utils/useStaffAccess";
-import AccountingGate from "../../containers/Accounting/AccountingGate";
-import ReviewsBadge from "./ReviewsBadge";
+import { useEffect, useMemo, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { FiChevronDown, FiSearch, FiX, FiChevronsLeft, FiChevronsRight } from 'react-icons/fi';
+import { CLOSE_SIDEBAR } from '../../constants/actions';
+import { useStaffAccess } from '../../utils/useStaffAccess';
+import AccountingGate from '../../containers/Accounting/AccountingGate';
+import ReviewsBadge from './ReviewsBadge';
+import getRoutes from './routes';
+import { filterGroups, groupRoutes, isExact, NavGroup, NavRoute } from './navModel';
+import { readPref, useCompact, writePref } from './useCompact';
 import './Sidebar.scss';
 
-type MyProps = {
-    isSidebarOpen: boolean
-    account: Account
-    closeSidebar: () => void
-    access?: StaffAccess
-};
-type MyState = {
-    sidebar: boolean;
-};
+export const LOGO_URL = 'https://storage.googleapis.com/exios-bucket/8424e4c2a34ab9e29b3b.png';
+const CLOSED_KEY = 'exios.nav.closedGroups';
+const RAIL_KEY = 'exios.nav.collapsed';
 
-class Sidebar extends React.Component<MyProps, MyState> {
-
-    
-    render() {
-        // On desktop the top bar scrolls away with the page, so the sidebar sticks to the very top
-        // and uses the full height (no empty band above it)
-        const sidebarStyle = { left: this.props.isSidebarOpen ? '0' : '-240px', ...(isMobile ? {} : { top: 0, height: '100vh' }) };
-        const routes = getRoutes(this.props.account?.roles, this.props.access);
-
-        return(
-            <div style={{...sidebarStyle, position: isMobile ? 'fixed' : 'sticky'}} className="sidebar">
-              <div className="sidebar-wrapper">
-                <div className="sidebar-menu">
-                  <ul className="sidebar-list">
-                    {routes && routes.map((route: any) => {
-                        let item;
-                        if (route?.mainTitle) {
-                            item = <h3 className="sidebar-title" key={`title-${route.mainTitle}`}> {route.mainTitle} </h3>
-                        } else item = (
-                        <NavLink  
-                            className="sidebar-list-item" 
-                            key={route.title} 
-                            to={route.path}
-                            onClick={() => isMobile && this.props.closeSidebar()} 
-                        >
-                            {route.icon}
-                            {route.title}
-                            {route.path === '/ratings' && <ReviewsBadge />}
-                        </NavLink>
-                      )
-                        // Accounting shows only for whoever the owner gave access to
-                        return route?.accountingGate ? <AccountingGate key={`gate-${route.title || route.mainTitle}`}>{item}</AccountingGate> : item;
-                    })}
-                  </ul>
-                </div>
-              </div>
-            </div>
-        )
-    }
-}
-
-const mapStateToProps = (state: any) => {
-	return {
-		isSidebarOpen: state.nav.isSidebarOpen,
-        account: state.session.account
-	};
-}
-
-const mapDispatchToProps = {
-    closeSidebar,
+type ViewProps = {
+  routes?: NavRoute[] | null,
+  // Phone/tablet width: the menu is a drawer over the page
+  compact: boolean,
+  // The drawer is open (phone only)
+  open: boolean,
+  onClose: () => void,
 };
 
-// The class reads the staff member's permissions through this wrapper (hooks need a function)
-const SidebarWithAccess = (props: Omit<MyProps, 'access'>) => <Sidebar {...props} access={useStaffAccess()} />;
+const Group = ({ group, routes, folded, onFold, searching, rail, onPick }: {
+  group: NavGroup, routes?: NavRoute[] | null, folded: boolean, onFold: () => void,
+  searching: boolean, rail: boolean, onPick: () => void,
+}) => {
+  const { pathname } = useLocation();
+  const id = `sb-group-${group.title || 'main'}`.replace(/\s+/g, '-').toLowerCase();
+  // A folded group still opens when the page you are on is in it, so you always see where you are
+  const here = group.items.some((item) => pathname === item.path || (item.path !== '/' && pathname.startsWith(`${item.path}/`)));
+  const shown = searching || rail || !folded || here;
+  return (
+    <div className="sb-group" role="group" aria-label={group.title || 'Main'}>
+      {group.title && !rail && (
+        <button type="button" className="sb-group-head" aria-expanded={shown} aria-controls={id} onClick={onFold} disabled={searching}>
+          <span>{group.title}</span>
+          <FiChevronDown className="sb-chevron" aria-hidden />
+        </button>
+      )}
+      {shown && (
+        <ul className="sb-list" id={id}>
+          {group.items.map((item) => (
+            <li key={item.path}>
+              <NavLink
+                to={item.path}
+                end={isExact(routes, item.path)}
+                className="sb-link"
+                title={rail ? item.title : undefined}
+                onClick={onPick}
+              >
+                <span className="sb-icon" aria-hidden>{item.icon}</span>
+                <span className="sb-label">{item.title}</span>
+                {item.path === '/ratings' && <ReviewsBadge />}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
 
-export default connect(mapStateToProps, mapDispatchToProps)(SidebarWithAccess);
+export const SidebarView = ({ routes, compact, open, onClose }: ViewProps) => {
+  const [query, setQuery] = useState('');
+  const [closed, setClosed] = useState<string[]>(() => readPref(CLOSED_KEY, []));
+  const [railPref, setRailPref] = useState<boolean>(() => readPref(RAIL_KEY, false));
+  const rail = railPref && !compact;
+
+  const groups = useMemo(() => groupRoutes(routes), [routes]);
+  const shown = useMemo(() => filterGroups(groups, rail ? '' : query), [groups, query, rail]);
+  const searching = !!query.trim() && !rail;
+
+  // The drawer closes with Esc, and the page under it does not scroll while it is open
+  useEffect(() => {
+    if (!compact || !open) return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; };
+  }, [compact, open, onClose]);
+
+  const fold = (title: string) => {
+    const next = closed.includes(title) ? closed.filter((t) => t !== title) : [...closed, title];
+    setClosed(next);
+    writePref(CLOSED_KEY, next);
+  };
+  const toggleRail = () => {
+    setRailPref(!railPref);
+    writePref(RAIL_KEY, !railPref);
+  };
+  const pick = () => { if (compact) onClose(); };
+
+  const classes = ['sb sidebar', compact ? 'sb--drawer' : 'sb--fixed', compact && open ? 'is-open' : '', rail ? 'sb--rail' : ''].filter(Boolean).join(' ');
+
+  return (
+    <>
+      {compact && <div data-testid="sb-scrim" className={`sb-scrim${open ? ' is-open' : ''}`} onClick={onClose} aria-hidden />}
+      <aside className={classes} aria-hidden={compact && !open ? true : undefined}>
+        <div className="sb-head">
+          <NavLink to="/" className="sb-brand" onClick={pick} aria-label="Exios home">
+            <img src={LOGO_URL} alt="" />
+          </NavLink>
+          {compact && (
+            <button type="button" className="sb-icon-btn" aria-label="Close menu" onClick={onClose}><FiX /></button>
+          )}
+        </div>
+
+        {!rail && (
+          <label className="sb-search">
+            <FiSearch aria-hidden />
+            <input
+              type="search"
+              aria-label="Find a page"
+              placeholder="Find a page"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        )}
+
+        <nav className="sb-scroll" aria-label="Main menu">
+          {shown.map((group) => {
+            const node = (
+              <Group
+                key={group.title || 'main'}
+                group={group}
+                routes={routes}
+                folded={closed.includes(group.title)}
+                onFold={() => fold(group.title)}
+                searching={searching}
+                rail={rail}
+                onPick={pick}
+              />
+            );
+            // Accounting shows only for whoever the owner gave access to
+            return group.gate ? <AccountingGate key={`gate-${group.title}`}>{node}</AccountingGate> : node;
+          })}
+          {!shown.length && <p className="sb-empty">No page matches “{query.trim()}”</p>}
+        </nav>
+
+        {!compact && (
+          <button type="button" className="sb-collapse" onClick={toggleRail} aria-label={rail ? 'Expand menu' : 'Collapse menu'} title={rail ? 'Expand menu' : 'Collapse menu'}>
+            {rail ? <FiChevronsRight aria-hidden /> : <><FiChevronsLeft aria-hidden /><span>Collapse</span></>}
+          </button>
+        )}
+      </aside>
+    </>
+  );
+};
+
+// The links the signed-in staff member may open (shared by the menu, the top bar and the bottom bar)
+export const useMenuRoutes = (): NavRoute[] | undefined => {
+  const account = useSelector((state: any) => state.session.account);
+  const { configured, full, permissions } = useStaffAccess();
+  return useMemo(
+    () => getRoutes(account?.roles, { configured, full, permissions }),
+    [account?.roles, configured, full, permissions],
+  );
+};
+
+// The menu for the signed-in staff member: their links, a fixed column on a computer, a drawer on a phone
+const Sidebar = () => {
+  const open = useSelector((state: any) => state.nav.isSidebarOpen);
+  const dispatch = useDispatch();
+  const compact = useCompact();
+  const location = useLocation();
+  const routes = useMenuRoutes();
+  const close = useMemo(() => () => dispatch({ type: CLOSE_SIDEBAR }), [dispatch]);
+
+  // Moving to another page (a link, the back button) closes the drawer
+  useEffect(() => { if (compact) close(); }, [location.pathname, compact, close]);
+
+  return <SidebarView routes={routes} compact={compact} open={open} onClose={close} />;
+};
+
+export default Sidebar;

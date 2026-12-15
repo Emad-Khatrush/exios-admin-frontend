@@ -96,6 +96,8 @@ const Home = React.lazy(() => import('./containers/Home/Home'));
 const EmployeeHomePage = React.lazy(() => import('./containers/Goals/EmployeeGoals'));
 const Goals = React.lazy(() => import('./containers/Goals/Goals'));
 const CustomerAnalytics = React.lazy(() => import('./containers/CustomerAnalytics/CustomerAnalytics'));
+const MyFollowups = React.lazy(() => import('./containers/Followups/MyFollowups'));
+const FollowupsManager = React.lazy(() => import('./containers/Followups/FollowupsManager'));
 const ShipmentImport = React.lazy(() => import('./containers/ShipmentImport/ShipmentImport'));
 const AddInvoice = React.lazy(() => import('./containers/AddInvoice/AddInvoice'));
 const UnsureOrder = React.lazy(() => import('./containers/UnsureOrder/UnsureOrder'));
@@ -259,6 +261,8 @@ const getRoutesByRole = (roles: any) => {
       <Route path='/marketing' element={<Marketing />} />
       <Route path='/analytics' element={<Analytics />} />
       <Route path='/customer-analytics' element={<CustomerAnalytics />} />
+      <Route path='/followups' element={<MyFollowups />} />
+      <Route path='/followups/manage' element={<FollowupsManager />} />
       <Route path='/shipment-import' element={<ShipmentImport />} />
       <Route path='/shipment-import/log' element={<ShipmentImport log />} />
       <Route path='/shipment-import/:id' element={<ShipmentImport />} />
@@ -308,6 +312,8 @@ const STAFF_PAGES: [string, JSX.Element][] = [
   ['/marketing', <Marketing />],
   ['/analytics', <Analytics />],
   ['/customer-analytics', <CustomerAnalytics />],
+  ['/followups', <MyFollowups />],
+  ['/followups/manage', <FollowupsManager />],
   ['/shipment-import', <ShipmentImport />],
   ['/shipment-import/log', <ShipmentImport log />],
   ['/shipment-import/:id', <ShipmentImport />],

@@ -6,6 +6,7 @@ import { acc, errorText, todayLibya } from './accountingApi';
 import { Badge, Ltr, Money, Notice, PageHeader, Panel, Stat, StatGrid } from './ui';
 import { useAccountingAccess } from './useAccountingAccess';
 import { arCount } from './shared';
+import MonthEndValuation from './MonthEndValuation';
 
 const NEEDS = ['بند واحد يحتاج نظرة', 'بندان يحتاجان نظرة', 'بنود تحتاج نظرة', 'بنداً يحتاج نظرة'];
 
@@ -134,9 +135,11 @@ const Closing = () => {
         )}
       </Panel>
 
+      <MonthEndValuation month={month} onApplied={() => loadMonth()} />
+
       <Panel title="اعتماد حسابات الشهر" subtitle="قفل الإدخال يحمي الفترة؛ اعتماد الحسابات يؤكد اكتمال فحوصها ومراجعتها. لا ينشئ قيوداً أو يغيّر الربح.">
         <Alert severity={checklist?.reviewStatus?.status === 'approved' ? 'success' : 'warning'} className="mb-3">
-          {checklist?.reviewStatus?.status === 'approved' ? 'حسابات هذا الشهر معتمدة وفق المراجعة المسجلة.' : `حسابات الشهر مؤقتة. ${checklist?.reviewStatus?.blocking ?? '—'} بنداً ينتظر المعالجة.`}
+          {checklist?.reviewStatus?.status === 'approved' ? 'حسابات هذا الشهر معتمدة وفق المراجعة المسجلة.' : `حسابات الشهر مؤقتة. ${checklist?.reviewStatus?.blocking ?? '—'} بنداً في قائمة المراجعة. هذه البنود لا تمنع إقفال الشهر ولا تقييم العملات؛ تلزم فقط لاعتماد الحسابات.`}
           {checklist?.reviewStatus?.changedSinceApproval && ' تغيرت البيانات منذ الاعتماد السابق؛ أعد مراجعتها.'}
         </Alert>
         <Button onClick={() => navigate(`/accounting/review?from=${month}-01&to=${monthEndOf(month)}`)}>فتح قائمة المراجعة</Button>

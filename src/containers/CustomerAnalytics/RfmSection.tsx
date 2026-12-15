@@ -1,4 +1,5 @@
 import { CampaignButton } from './Campaign';
+import { CallTasksButton } from '../Followups/CallTasksButton';
 import { cityName, count, days, decimal, pct, usd, usdWhole } from './format';
 import { ExportButton } from './fullList';
 import { Empty, Loading, Num, PAGE_SIZE, Pager, Panel, Person, SectionError, useEnv, useSection } from './shared';
@@ -79,6 +80,7 @@ const RfmSection = () => {
             actions={(
               <>
                 <CampaignButton section="rfm" query={query} pick={pickList} total={list.total} listName={segmentName} />
+                <CallTasksButton section="rfm" query={query} pick={pickList} total={list.total} listName={segmentName} />
                 <ExportButton<RfmRow>
                   section="rfm" query={query} pick={pickList} name={`شريحة-${segmentName.replace(/\s+/g, '-')}.csv`} disabled={!list.total}
                   header={['الاسم', 'كود العميل', 'الهاتف', 'المدينة', 'أيام منذ آخر طلب', 'عدد الطلبات', 'القيمة ($)', 'R', 'F', 'M']}

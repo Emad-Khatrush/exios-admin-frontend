@@ -1,79 +1,163 @@
-.navbar {
-    width: 100%;
-    background-color: #fbfbff;
-    position: sticky;
-    top: 0;
-    z-index: 999;
-    border-bottom: 1px solid rgb(238, 238, 238);
-    .navbar-wrapper {
-        display: flex;
-        height: 100%;
-        width: 100%;
-        padding: 0 20px;
-        justify-content: space-between;
-        align-items: center;
-    }
-    
-    .nav-left {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-    }
+// The top bar: the page you are on, new reviews, and your account (redesign 2026-12-15)
+$ink: #0E2230;
+$muted: #6B7C88;
+$line: #E3E9EE;
+$teal: #12B39A;
 
-    .nav-home {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 7px 14px;
-        border: 1px solid #cfd6de;
-        border-radius: 8px;
-        background: #fff;
-        font-size: 14px;
-        font-weight: 600;
-        color: #1c2530;
-        text-decoration: none;
-        white-space: nowrap;
+// index.html sets every element to 20px; inside the top bar and its menu sizes come from the parent
+.nb *, .nb-menu * { font-size: inherit; }
 
-        svg { font-size: 18px; color: #007b3d; }
-        &:hover { border-color: #007b3d; color: #00602f; }
-        &:focus-visible { outline: 2px solid #007b3d; outline-offset: 2px; }
-        &:active { transform: translateY(1px); }
-    }
+.nb {
+  // Scrolls away with the page (as before), so the pages' own sticky headers stay visible
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 60px;
+  padding: 0 24px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid $line;
+  font-family: 'Readex Pro', 'Red Hat Text', sans-serif;
+  color: $ink;
+}
+.nb-start, .nb-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.nb-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: $ink;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nb-logo { height: 40px; width: auto; }
 
-    .nav-right {
-        display: flex;
-        align-items: baseline;
-    }
-    
-    .icon-countainer {
-        font-size: 30px;
-        position: relative;
-        cursor: pointer;
-        margin-right: 30px;
-        color: #555;
-    }
-    .logo {
-        cursor: pointer;
-    }
-    .icon-countainer button span svg {
-        font-size: 30px;
-    }
-    .notify-badge {
-        width: 15px;
-        height: 15px;
-        font-size: 15px;
-        top: 5px;
-        left: 15px;
-        position: absolute;
-        background-color: red;
-        color: white;
-        border-radius: 50%;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        font-size: 10px;
-    }
-    .hamburger-icon {
-        cursor: pointer;
-    }
+.nb-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: $ink;
+  font-size: 21px;
+  cursor: pointer;
+  text-decoration: none;
+  &:hover { background: #F0F4F6; color: $ink; }
+}
+.nb-bell .sidebar-badge {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  margin: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.nb-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 10px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: $ink;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  &:hover, &[aria-expanded='true'] { background: #F0F4F6; }
+}
+.nb-avatar.MuiAvatar-root {
+  width: 34px;
+  height: 34px;
+  font-size: 13px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #6CC04A, $teal);
+}
+.nb-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-caret { color: $muted; font-size: 16px; }
+
+.nb-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #CFD6DE;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  color: $ink;
+  text-decoration: none;
+  white-space: nowrap;
+  svg { font-size: 18px; color: $teal; }
+  &:hover { border-color: $teal; color: $ink; }
+}
+
+.nb a:focus-visible, .nb button:focus-visible {
+  outline: 2px solid $teal;
+  outline-offset: 2px;
+}
+
+.nb-menu.MuiPaper-root {
+  min-width: 200px;
+  margin-top: 6px;
+  border-radius: 12px;
+  border: 1px solid $line;
+  box-shadow: 0 12px 32px rgba(14, 34, 48, 0.12);
+  font-family: 'Readex Pro', 'Red Hat Text', sans-serif;
+  .MuiMenuItem-root {
+    gap: 10px;
+    min-height: 44px;
+    font: inherit;
+    font-size: 14px;
+    color: $ink;
+    svg { color: $muted; font-size: 17px; }
+  }
+}
+.nb-menu-head {
+  padding: 10px 16px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: $ink;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 1023.98px) {
+  .nb { height: 56px; padding: 0 8px 0 4px; }
+  .nb-title { font-size: 17px; }
+  .nb-user { padding: 0 4px; gap: 4px; }
+}
+
+@media print {
+  .nb { display: none !important; }
 }

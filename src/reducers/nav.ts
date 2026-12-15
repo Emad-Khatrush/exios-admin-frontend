@@ -1,12 +1,12 @@
 import { CLOSE_SIDEBAR, OPEN_SIDEBAR, TOGGLE_SIDEBAR } from "../constants/actions";
-import { isMobile } from "react-device-detect";
 
 type INavbar = {
   isSidebarOpen: boolean
 }
 
 export const initialState: INavbar = {
-  isSidebarOpen: isMobile ? false : true
+  // The phone drawer starts closed; on a computer the menu is always shown (it can shrink to icons)
+  isSidebarOpen: false
 };
 
 export const nav = (state: INavbar = initialState, action: any) => {

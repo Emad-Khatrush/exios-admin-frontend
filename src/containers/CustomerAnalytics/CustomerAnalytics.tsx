@@ -5,6 +5,9 @@ import { RefreshCw, Target, Users } from 'lucide-react';
 import { LoyaltyRtl } from '../Loyalty/LoyaltyRtl';
 import { time } from './format';
 import { En, Num, SectionContext, SectionEnv } from './shared';
+import SalesSection from './SalesSection';
+import SectionGuide from './SectionGuide';
+import { GUIDES } from './guides';
 import RepeatSection from './RepeatSection';
 import CohortsSection from './CohortsSection';
 import ChurnSection from './ChurnSection';
@@ -21,13 +24,14 @@ import CacSection from './CacSection';
 import SettingsDialog from './SettingsDialog';
 import './customerAnalytics.scss';
 
-// تحليل العملاء والمبيعات: thirteen views of the customers built from the orders (not the accounting
+// تحليل العملاء والمبيعات: a sales summary and thirteen views of the customers built from the orders (not the accounting
 // books), GET analytics/customers/:section (Exios-Api accounting/services/customerAnalytics/CONTRACT.md).
 // The open tab and every filter live in the URL; a section is read only when its tab is opened.
 
 // compare: the API sends `previous` for this section, so the «مقارنة بالفترة السابقة» switch shows
 type SectionDef = { key: string, label: string, en: string, Component: ComponentType, dates: boolean, office: boolean, compare?: boolean, note?: string }
-const SECTIONS: SectionDef[] = [
+export const SECTIONS: SectionDef[] = [
+  { key: 'sales', label: 'ملخص المبيعات', en: 'Sales Summary', Component: SalesSection, dates: true, office: true, compare: true },
   { key: 'repeat', label: 'رجوع العملاء', en: 'Repeat Rate', Component: RepeatSection, dates: true, office: true, compare: true },
   { key: 'cohorts', label: 'الاحتفاظ', en: 'Cohort Retention', Component: CohortsSection, dates: false, office: true, note: 'هذا القسم يعرض آخر الأشهر حسب العدد الذي تختاره، ولا يتقيد بالتاريخ.' },
   { key: 'churn', label: 'العملاء الخاملون', en: 'Churn', Component: ChurnSection, dates: false, office: true, note: 'هذا القسم يُحسب حتى اليوم ولا يتقيد بالتاريخ.' },
@@ -130,8 +134,8 @@ const CustomerAnalytics = () => {
                 type="date" size="small" label="إلى" value={to} InputLabelProps={{ shrink: true }}
                 onChange={(e) => setFilter('to', e.target.value)} error={badRange} helperText={badRange ? '«من» بعد «إلى»' : undefined}
               />
-              {(from || to) && <Button size="small" onClick={() => setParam({ from: null, to: null, page: null })}>آخر 12 شهراً</Button>}
-              {!from && !to && <span className="ca-muted">بدون تاريخ: آخر 12 شهراً كاملة والشهر الحالي.</span>}
+              {(from || to) && <Button size="small" onClick={() => setParam({ from: null, to: null, page: null })}>آخر 3 أشهر</Button>}
+              {!from && !to && <span className="ca-muted">بدون تاريخ: آخر 3 أشهر (الشهر الحالي والشهران قبله)، مقارنة بالأشهر الثلاثة التي قبلها.</span>}
             </>
           )}
           {section.office && (
@@ -156,6 +160,7 @@ const CustomerAnalytics = () => {
 
         <SectionContext.Provider value={env}>
           <main className="ca-body" aria-label={section.label}>
+            <SectionGuide key={`guide-${section.key}`} guide={GUIDES[section.key]} />
             <Component key={section.key} />
           </main>
         </SectionContext.Provider>

@@ -1,66 +1,395 @@
-.sidebar {
-    flex: 1;
-    height: calc(100vh - 101px);
-    background-color: rgb(251, 251, 255);
-    top: 50px;
-    border-right: rgb(238, 238, 238) solid 1px;
-    width: 240px;
-    transition: all .5s ease;
-    z-index: 500;
-    overflow: auto;
-    min-width: 200px;
+// Exios admin shell: the menu, the phone drawer and bottom bar (redesign 2026-12-15).
+// Colours come from the Exios logo: a teal-to-green mark on deep harbour navy. The one bold
+// thing is the «route line»: each group's links hang on a thin line like stops on a shipping
+// route, and the page you are on is the lit stop.
+$sb-bg: #0E2230;
+$sb-bg-raise: #15303F;
+$sb-line: rgba(201, 214, 223, 0.22);
+$sb-text: #C9D6DF;
+$sb-muted: #7F96A6;
+$sb-bright: #F2F7F9;
+$teal: #12B39A;
+$green: #6CC04A;
+$sb-width: 252px;
+$sb-rail: 76px;
+$bb-height: 64px;
+$ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 
-    .sidebar-wrapper {
-        color: #555;
-        padding: 20px;
-        margin-top: 20px;
-    }
-    .sidebar-menu {
-        margin-bottom: 10px;
-    }
-    .sidebar-title {
-        font-size: 13px;
-        color: rgb(148, 147, 147);
-    }
-    .sidebar-list {
-        list-style: none;
-        padding: 5px;
-    }
-    .sidebar-list-item {
-        padding: 5px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        border-radius: 10px;
-        margin-bottom: 10px;
-        text-decoration: none;
-        color: #555;
-    }
-    .sidebar-list-item.active, .sidebar-list-item:hover {
-        background-color: #dce3fc;
-        max-width: 150px;
-    }
-    .sidebar-icon {
-        margin-right: 5px;
-        font-size: 20px !important;
-    }
+// index.html sets every element to 20px (* { font-size: 20px }); inside the menu and the bottom bar
+// sizes come from the parent instead, so the sizes below hold
+.sb *, .bb * { font-size: inherit; }
 
-    &::-webkit-scrollbar {
-        width: 6px;
-      }
-    
-    &::-webkit-scrollbar-track {
-    background-color: #eeeeee;
-    border-radius: 50px;
-    }
-    &::-webkit-scrollbar-thumb {
-    background-color: #c4c4c4;
-    border-radius: 50px;
-    }
+// ---------- Layout ----------
+.shell {
+  display: flex;
+  min-height: 100vh;
+  align-items: flex-start;
 }
+.shell-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.shell--compact .shell-main {
+  padding-bottom: calc(#{$bb-height} + env(safe-area-inset-bottom, 0px));
+}
+// Save bars that stick to the bottom of a page sit above the bottom bar, not under it
+.shell--compact {
+  .op-savebar { bottom: calc(#{$bb-height} + 12px + env(safe-area-inset-bottom, 0px)); }
+  .inv-actionbar, .sp-savebar, .cp-savebar { bottom: calc(#{$bb-height} + 16px + env(safe-area-inset-bottom, 0px)); }
+}
+.shell-loading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+// ---------- The menu ----------
+.sb {
+  font-family: 'Readex Pro', 'Red Hat Text', sans-serif;
+  background: $sb-bg;
+  color: $sb-text;
+  display: flex;
+  flex-direction: column;
+  width: $sb-width;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 1200;
+  flex-shrink: 0;
+}
+.sb--fixed {
+  position: sticky;
+  top: 0;
+  transition: width 0.22s $ease;
+}
+.sb--rail { width: $sb-rail; }
+.sb--drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: min(84vw, 300px);
+  transform: translateX(-104%);
+  transition: transform 0.28s $ease, box-shadow 0.28s $ease;
+  visibility: hidden;
+  &.is-open {
+    transform: none;
+    visibility: visible;
+    box-shadow: 12px 0 40px rgba(6, 18, 26, 0.35);
+  }
+}
+.sb-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 20, 28, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s $ease;
+  z-index: 1199;
+  &.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 16px 10px 20px;
+  min-height: 72px;
+}
+.sb-brand {
+  display: block;
+  border-radius: 8px;
+  img { display: block; height: 44px; width: auto; }
+}
+.sb--rail .sb-head { padding: 18px 0 10px; justify-content: center; }
+// In the icon rail only the mark (the left part of the logo) shows
+.sb--rail .sb-brand {
+  width: 40px;
+  overflow: hidden;
+  img { height: 40px; max-width: none; }
+}
+
+.sb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: $sb-text;
+  font-size: 22px;
+  cursor: pointer;
+  &:hover { background: $sb-bg-raise; color: $sb-bright; }
+}
+
+.sb-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 14px 10px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
+  color: $sb-muted;
+  font-size: 16px;
+  &:focus-within { border-color: rgba($teal, 0.7); background: rgba(255, 255, 255, 0.09); }
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: $sb-bright;
+    font: inherit;
+    font-size: 14px;
+    &::placeholder { color: $sb-muted; }
+    // iPhone zooms the page into any field under 16px
+    .sb--drawer & { font-size: 16px; }
+    &::-webkit-search-cancel-button { filter: invert(0.7); }
+  }
+}
+
+.sb-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 10px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  &::-webkit-scrollbar { width: 6px; }
+  &::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 6px; }
+}
+.sb-empty {
+  margin: 16px 10px;
+  font-size: 13px;
+  color: $sb-muted;
+}
+
+.sb-group + .sb-group { margin-top: 6px; }
+.sb-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 10px 6px;
+  border: 0;
+  background: none;
+  color: $sb-muted;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  border-radius: 8px;
+  &:hover:not(:disabled) { color: $sb-text; }
+  &:disabled { cursor: default; }
+  .sb-chevron { font-size: 14px; transition: transform 0.2s $ease; }
+  &[aria-expanded='false'] .sb-chevron { transform: rotate(-90deg); }
+}
+
+// The route line: one thin line per group, a stop per link
+.sb-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 14px;
+  &::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 14px;
+    bottom: 14px;
+    width: 1px;
+    background: $sb-line;
+  }
+}
+.sb-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 10px;
+  margin: 1px 0;
+  border-radius: 10px;
+  color: $sb-text;
+  text-decoration: none;
+  font-size: 14px;
+  line-height: 1.2;
+  transition: background-color 0.15s $ease, color 0.15s $ease;
+  // The stop on the line
+  &::before {
+    content: '';
+    position: absolute;
+    left: -11px;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin-top: -2.5px;
+    border-radius: 50%;
+    background: $sb-bg;
+    box-shadow: 0 0 0 1px $sb-line;
+    transition: all 0.2s $ease;
+  }
+  &:hover { background: $sb-bg-raise; color: $sb-bright; }
+  &.active {
+    background: linear-gradient(90deg, rgba($teal, 0.2), rgba($teal, 0.04));
+    color: $sb-bright;
+    font-weight: 500;
+    &::before {
+      left: -12.5px;
+      width: 8px;
+      height: 8px;
+      margin-top: -4px;
+      background: linear-gradient(135deg, $green, $teal);
+      box-shadow: 0 0 0 3px rgba($teal, 0.22);
+    }
+    .sb-icon { color: $teal; }
+  }
+}
+.sb-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 20px;
+  justify-content: center;
+  font-size: 17px;
+  color: $sb-muted;
+  .sidebar-icon { font-size: 17px !important; margin: 0; }
+}
+.sb-link:hover .sb-icon { color: $sb-text; }
+.sb-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Icon rail: no headings, no line, centred icons with the name on hover
+.sb--rail {
+  .sb-scroll { padding: 4px 12px 16px; }
+  .sb-group + .sb-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid $sb-line; }
+  .sb-list { padding: 0; &::before { display: none; } }
+  .sb-link {
+    justify-content: center;
+    padding: 0;
+    min-height: 44px;
+    &::before { display: none; }
+  }
+  .sb-label { display: none; }
+  .sb-icon { width: auto; font-size: 19px; .sidebar-icon { font-size: 19px !important; } }
+  .sidebar-badge { position: absolute; top: 4px; right: 4px; margin: 0; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+}
+
+.sb-collapse {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 10px 12px;
+  padding: 0 12px;
+  height: 40px;
+  border: 0;
+  border-top: 1px solid $sb-line;
+  border-radius: 0 0 10px 10px;
+  background: none;
+  color: $sb-muted;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  svg { font-size: 18px; }
+  &:hover { color: $sb-bright; }
+}
+.sb--rail .sb-collapse { justify-content: center; padding: 0; }
+
+.sb a:focus-visible,
+.sb button:focus-visible {
+  outline: 2px solid $teal;
+  outline-offset: 2px;
+}
+
 // New complaints and ratings beside «Reviews» (2026-11-27)
 .sidebar-badge {
-    margin-left: auto; margin-right: 6px; min-width: 20px; height: 20px; padding: 0 6px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 999px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 700; line-height: 1;
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #E5484D;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+// ---------- Phone bottom bar ----------
+.bb {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1100;
+  display: flex;
+  justify-content: space-around;
+  height: calc(#{$bb-height} + env(safe-area-inset-bottom, 0px));
+  padding: 0 4px env(safe-area-inset-bottom, 0px);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-top: 1px solid #E3E9EE;
+  font-family: 'Readex Pro', 'Red Hat Text', sans-serif;
+}
+.bb-item {
+  position: relative;
+  flex: 1;
+  max-width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  background: none;
+  color: #6B7C88;
+  text-decoration: none;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  .bb-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 28px;
+    border-radius: 14px;
+    font-size: 20px;
+    transition: background-color 0.2s $ease;
+    .sidebar-icon { font-size: 19px !important; margin: 0; }
+  }
+  &.active {
+    color: $sb-bg;
+    font-weight: 500;
+    .bb-icon { background: rgba($teal, 0.16); color: darken($teal, 8%); }
+  }
+  &:active .bb-icon { background: rgba($teal, 0.1); }
+  &:focus-visible { outline: 2px solid $teal; outline-offset: -4px; border-radius: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb, .sb-scrim, .sb-link, .sb-link::before, .sb-chevron, .bb-icon { transition: none !important; }
+}
+
+@media print {
+  .sb, .sb-scrim, .bb { display: none !important; }
+  .shell--compact .shell-main { padding-bottom: 0; }
 }

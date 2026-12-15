@@ -23,7 +23,7 @@ const RepeatSection = () => {
       <InsightsPanel insights={data.insights} />
       <div className="ca-tiles">
         <Tile label="عملاء طلبوا في الفترة" en="Active Customers" value={count(data.customers)} hint="طلب واحد على الأقل" foot={<Versus data={data} path="customers" unit="count" />} />
-        <Tile label="نسبة من طلب أكثر من مرة" en="Repeat Rate" value={pct(data.repeatRate)} hint={<><Num>{count(data.repeat)}</Num> عميل طلب مرتين أو أكثر</>} foot={<Versus data={data} path="repeatRate" target="repeatRate" />} />
+        <Tile label="نسبة من طلب أكثر من مرة" en="Repeat Rate" value={pct(data.repeatRate)} hint={<><Num>{count(data.repeat)}</Num> عميل طلب في زيارتين أو أكثر (طلبات الأسبوع الواحد = زيارة)</>} foot={<Versus data={data} path="repeatRate" target="repeatRate" />} />
         <Tile label="نسبة العملاء القدامى" en="Returning Rate" value={pct(data.returningRate)} hint={<><Num>{count(data.returning)}</Num> عميل كان قد طلب قبل الفترة</>} foot={<Versus data={data} path="returningRate" target="returningRate" />} />
         <Tile label="عملاء جدد" en="New Customers" value={count(data.newCustomers)} hint="أول طلب لهم كان في هذه الفترة" foot={<Versus data={data} path="newCustomers" unit="count" />} />
       </div>

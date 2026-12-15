@@ -38,7 +38,7 @@ export const day = (value?: string | null) => (value ? moment(value, 'YYYY-MM-DD
 export const OFFICE_TEXT: Record<string, string> = { tripoli: 'طرابلس', benghazi: 'بنغازي' };
 export const officeName = (office?: string | null) => (office ? OFFICE_TEXT[office] || office : 'غير محدد');
 // Customers' cities are saved as the client app's keys (Exios-Client/src/constants/info.ts)
-const CITY_TEXT: Record<string, string> = {
+export const CITY_TEXT: Record<string, string> = {
   tripoli: 'طرابلس', benghazi: 'بنغازي', misrata: 'مصراتة', zawiya: 'الزاوية', bayda: 'البيضاء', tobruk: 'طبرق', ajdabiya: 'اجدابيا',
   zliten: 'زليتن', derna: 'درنة', sabha: 'سبها', sabratha: 'صبراتة', kufra: 'الكفرة', marj: 'المرج', sirte: 'سرت', other: 'مدينة أخرى',
 };

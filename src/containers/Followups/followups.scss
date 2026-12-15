@@ -1,0 +1,189 @@
+// Customer follow-up calls: same tokens as the Customer Analytics page (its stylesheet is loaded with
+// this one). The call guide on each task is the one element that stands out: the goal in large type,
+// on the accent, before the buttons.
+$fu-accent: #1d4ed8;
+$fu-accent-soft: #eff4ff;
+$fu-ink: #18212b;
+$fu-muted: #5b6673;
+$fu-line: #e3e7ec;
+$fu-surface: #ffffff;
+$fu-good: #067a2e;
+$fu-good-soft: #e9f7ee;
+$fu-warn: #8a5300;
+$fu-warn-soft: #fff4e0;
+$fu-bad: #b42318;
+$fu-bad-soft: #fef3f2;
+
+.fu-page { h4 { margin: 0; } }
+
+.fu-good { color: $fu-good; font-weight: 700; }
+.fu-bad { color: $fu-bad; font-weight: 700; }
+.fu-yes { color: $fu-good; font-weight: 600; }
+.fu-error { margin: 8px 0 0 !important; color: $fu-bad; font-size: 0.85rem; }
+.fu-lead { margin-bottom: 12px !important; line-height: 1.6; }
+.fu-summary { max-width: 46ch; font-size: 0.85rem; line-height: 1.6; color: $fu-muted; }
+.fu-run { font-size: 1.05rem; }
+
+// «وضعك باختصار»: the colour is the verdict
+.fu-band {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid $fu-line;
+  background: $fu-surface;
+  p { margin-top: 6px !important; font-size: 1rem; line-height: 1.8; max-width: 80ch; }
+  &--good { background: $fu-good-soft; border-color: rgba($fu-good, 0.25); }
+  &--watch { background: $fu-warn-soft; border-color: rgba($fu-warn, 0.25); }
+  &--help { background: $fu-bad-soft; border-color: rgba($fu-bad, 0.25); }
+}
+.fu-band__head { display: flex; align-items: center; gap: 10px; h2 { font-size: 1rem; font-weight: 700; } }
+
+.fu-status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: $fu-line;
+  color: $fu-muted;
+  white-space: nowrap;
+  &--good { background: $fu-good; color: #fff; }
+  &--watch { background: $fu-warn; color: #fff; }
+  &--help { background: $fu-bad; color: #fff; }
+}
+
+.fu-tiles { margin-bottom: 8px; }
+.fu-tile--bad { border-color: rgba($fu-bad, 0.4); .ca-tile__value { color: $fu-bad; } }
+
+.fu-group { margin-top: 18px; }
+.fu-group__title {
+  margin-bottom: 10px !important;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: $fu-muted;
+  &--overdue { color: $fu-bad; }
+}
+
+// One task
+.fu-card {
+  margin-bottom: 12px;
+  padding: 16px 18px;
+  border: 1px solid $fu-line;
+  border-radius: 12px;
+  background: $fu-surface;
+  &--overdue { border-color: rgba($fu-bad, 0.45); }
+  &--later { opacity: 0.85; }
+}
+.fu-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  h3 { font-size: 1.1rem; font-weight: 700; }
+}
+.fu-code { margin-inline-start: 6px; font-size: 0.85rem; font-weight: 600; color: $fu-accent; text-decoration: none; &:hover { text-decoration: underline; } }
+.fu-card__why { margin-top: 4px !important; font-size: 0.92rem; color: $fu-ink; }
+.fu-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fu-card__date { font-size: 0.8rem; color: $fu-muted; }
+.fu-tag { padding: 2px 10px; border-radius: 999px; background: $fu-accent-soft; color: $fu-accent; font-size: 0.8rem; font-weight: 600; }
+.fu-due {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: $fu-line;
+  color: $fu-muted;
+  &--overdue { background: $fu-bad-soft; color: $fu-bad; }
+}
+
+.fu-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 10px 0 0;
+  div { display: flex; gap: 6px; font-size: 0.85rem; }
+  dt { color: $fu-muted; }
+  dd { margin: 0; font-weight: 600; }
+}
+
+// The call guide
+.fu-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 24px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-inline-start: 4px solid $fu-accent;
+  border-radius: 8px;
+  background: $fu-accent-soft;
+  h4 { margin-bottom: 4px !important; font-size: 0.8rem; font-weight: 700; color: $fu-accent; }
+  ul { margin: 0; padding-inline-start: 18px; }
+  li { font-size: 0.92rem; line-height: 1.7; }
+}
+.fu-guide__goal {
+  grid-column: 1 / -1;
+  p { font-size: 1.1rem; font-weight: 700; line-height: 1.6; color: $fu-ink; }
+}
+.fu-guide__know {
+  h4 { color: $fu-warn; }
+  li { color: $fu-ink; }
+}
+
+.fu-history {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  summary { cursor: pointer; color: $fu-muted; font-weight: 600; }
+  ul { margin: 6px 0 0; padding-inline-start: 18px; line-height: 1.7; }
+}
+
+.fu-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fu-postpone { display: inline-flex; align-items: center; gap: 6px; }
+
+.fu-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px !important;
+  > * { flex-shrink: 0; }
+}
+.fu-dialog__sub {
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid $fu-line;
+  border-radius: 8px;
+  legend { padding: 0 4px; font-size: 0.85rem; color: $fu-muted; }
+}
+.fu-hint { font-size: 0.85rem; color: $fu-muted; line-height: 1.6; }
+
+.fu-dry {
+  p { line-height: 1.8; }
+  ul { margin: 6px 0 0; padding-inline-start: 18px; line-height: 1.8; }
+}
+
+.fu-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; }
+
+.fu-settings .ca-panel { margin-bottom: 12px; h2 { font-size: 1rem; font-weight: 700; } }
+.fu-switch { display: inline-flex; align-items: center; font-size: 0.9rem; color: $fu-muted; }
+
+@media (max-width: 600px) {
+  .fu-card { padding: 14px; }
+  .fu-guide { padding: 12px; }
+}
+
+// «نسبي»: the two numbers that tie the calls to sales come first and wider
+.fu-rates { margin: 16px 0; .ca-tiles { margin-bottom: 12px; } }
+.fu-rates__main { grid-column: span 2; @media (max-width: 700px) { grid-column: auto; } }
+
+.fu-cities {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 1px solid #e3e7ec;
+  border-radius: 8px;
+  legend { padding: 0 4px; font-size: 0.85rem; color: #5b6673; }
+}

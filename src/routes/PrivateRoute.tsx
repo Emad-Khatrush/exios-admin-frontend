@@ -1,12 +1,13 @@
 import { Outlet, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar/Navbar';
-import Sidebar from '../components/Sidebar/Sidebar';
-import { Backdrop, CircularProgress } from '@mui/material';
-import { useDispatch, useSelector } from 'react-redux'
-import { isMobile } from 'react-device-detect';
+import Sidebar, { useMenuRoutes } from '../components/Sidebar/Sidebar';
+import BottomBar from '../components/Sidebar/BottomBar';
+import { useCompact } from '../components/Sidebar/useCompact';
+import { CircularProgress } from '@mui/material';
+import { useDispatch } from 'react-redux';
 import { Session } from '../models';
 import { Suspense, useEffect } from 'react';
-import { CLOSE_SIDEBAR } from '../constants/actions';
+import { OPEN_SIDEBAR } from '../constants/actions';
 
 // SCSS is processed by the bundler at runtime.
 // @ts-ignore
@@ -17,10 +18,11 @@ type Props = {
 }
 
 const PrivateRoute = (props: Props) => {
-  const isSidebarOpen = useSelector((state: any) => state.nav.isSidebarOpen);
   const dispatch = useDispatch();
   const history = useNavigate();
   const location = useLocation();
+  const compact = useCompact();
+  const routes = useMenuRoutes();
 
   const inAccounting = /^\/accounting(\/|$)/.test(location.pathname);
 
@@ -43,28 +45,19 @@ const PrivateRoute = (props: Props) => {
   
   return props.session.isLoggedIn ?
   (
-    <>
-      <Navbar session={props.session} homeLink={inAccounting} />
-      <div className='d-flex'>
-        {/* Accounting has its own menu and takes the full width; the navbar leads back home */}
-        {inAccounting ? null : isMobile ?
-          <Backdrop
-            sx={{ zIndex: 400 }}
-            open={isSidebarOpen}
-            onClick={() => dispatch({ type: CLOSE_SIDEBAR })}
-          >
-            <Sidebar />
-          </Backdrop>
-        :
-        <Sidebar />
-        }
-        <Suspense fallback={<CircularProgress />}>
+    <div className={`shell${inAccounting ? ' shell--full' : ''}${compact && !inAccounting ? ' shell--compact' : ''}`}>
+      {/* Accounting has its own menu and takes the full width; the top bar leads back home */}
+      {!inAccounting && <Sidebar />}
+      <div className="shell-main">
+        <Navbar session={props.session} homeLink={inAccounting} />
+        <Suspense fallback={<div className="shell-loading"><CircularProgress /></div>}>
           <div className="otherpages">
             <Outlet />
           </div>
         </Suspense>
       </div>
-    </>
+      {!inAccounting && compact && <BottomBar routes={routes} onMenu={() => dispatch({ type: OPEN_SIDEBAR })} />}
+    </div>
   ) 
   : 
   (<Navigate to="/login" />);

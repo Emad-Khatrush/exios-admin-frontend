@@ -1,4 +1,4 @@
-import { MdLineStyle, MdOutlineAccountBalanceWallet, MdOutlineInventory, MdOutlineStarRate, MdOutlineInsights, MdOutlineQueryStats } from 'react-icons/md';
+import { MdLineStyle, MdOutlineAccountBalanceWallet, MdOutlineInventory, MdOutlineStarRate, MdOutlineInsights, MdOutlineQueryStats, MdOutlinePhoneInTalk, MdOutlineSupportAgent } from 'react-icons/md';
 import { FaFileInvoice, FaArchive, FaTasks, FaWarehouse, FaUsers, FaFileInvoiceDollar, FaTrashAlt, FaPercentage, FaBullhorn, FaBalanceScale, FaBullseye, FaStar, FaFileImport } from 'react-icons/fa';
 import { FiSettings } from 'react-icons/fi';
 import { HiDocumentReport } from 'react-icons/hi';
@@ -120,6 +120,16 @@ const adminRoutes = [
       path: '/customer-analytics',
       icon: <MdOutlineQueryStats className="sidebar-icon" />,
      },
+     {
+      title: 'My Follow-ups',
+      path: '/followups',
+      icon: <MdOutlinePhoneInTalk className="sidebar-icon" />,
+     },
+     {
+      title: 'Customer Follow-ups',
+      path: '/followups/manage',
+      icon: <MdOutlineSupportAgent className="sidebar-icon" />,
+     },
    {
       title: 'Special Prices',
       path: '/special-prices',
@@ -236,6 +246,8 @@ const staffRoutes = (permissions: string[]) => {
     { title: 'Goals', path: '/goals', icon: <FaBullseye className="sidebar-icon" /> },
     { title: 'Analytics', path: '/analytics', icon: <MdOutlineInsights className="sidebar-icon" /> },
     { title: 'Customer Analytics', path: '/customer-analytics', icon: <MdOutlineQueryStats className="sidebar-icon" /> },
+    { title: 'My Follow-ups', path: '/followups', icon: <MdOutlinePhoneInTalk className="sidebar-icon" /> },
+    { title: 'Customer Follow-ups', path: '/followups/manage', icon: <MdOutlineSupportAgent className="sidebar-icon" /> },
     { title: 'Special Prices', path: '/special-prices', icon: <FaPercentage className="sidebar-icon" /> },
     { title: 'Reviews', path: '/ratings', icon: <MdOutlineStarRate className="sidebar-icon" /> },
     { mainTitle: 'Settings' },

@@ -1,6 +1,7 @@
 import { Bar, Line } from 'react-chartjs-2';
 import { baseOptions, barStyle, C1, C2, lineStyle } from './charts';
 import { CampaignButton } from './Campaign';
+import { CallTasksButton } from '../Followups/CallTasksButton';
 import { Versus } from './compare';
 import { cityName, count, date, days, monthName, monthShort, pct } from './format';
 import { ExportButton } from './fullList';
@@ -95,6 +96,7 @@ const ConversionSection = () => {
         actions={(
           <>
             <CampaignButton section="conversion" query={query} pick={pickWaiting} total={waiting.total} listName="سجّلوا ولم يطلبوا" />
+            <CallTasksButton section="conversion" query={query} pick={pickWaiting} total={waiting.total} listName="سجّلوا ولم يطلبوا" />
             <ExportButton<WaitingRow>
               section="conversion" query={query} pick={pickWaiting} name="سجلوا-ولم-يطلبوا.csv" disabled={!waiting.total}
               header={['الاسم', 'كود العميل', 'الهاتف', 'المدينة', 'فتح الحساب', 'أيام منذ التسجيل']}

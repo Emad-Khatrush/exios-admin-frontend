@@ -391,6 +391,9 @@ $ca-font: 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-s
   gap: 12px;
   text-align: right;
   font-family: $ca-font;
+  // A tall dialog scrolls; its parts must not shrink to fit. Lists with overflow:auto (search results,
+  // suggestions) shrank to their border, so the search looked empty (owner 2026-12-15)
+  > * { flex-shrink: 0; }
   .ca-muted { margin: 0; }
   .ca-empty { margin: 0; padding: 14px; }
   .lp-num { font-variant-numeric: tabular-nums; }
@@ -633,4 +636,45 @@ $ca-font: 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-s
 }
 @media (prefers-reduced-motion: reduce) {
   .ca-section, .ca-tile, .ca-seg, .ca-insights__chev { transition: none; }
+}
+
+// «ما هذا القسم؟» (round 4): the explanation at the top of every section
+.ca-guide {
+  border: 1px solid $ca-line;
+  border-inline-start: 4px solid $ca-accent;
+  border-radius: 12px;
+  background: $ca-surface;
+  margin-bottom: 16px;
+}
+.ca-guide__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: $ca-ink;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  svg { flex-shrink: 0; color: $ca-accent; }
+}
+.ca-guide__q { flex: 1; font-size: 15px; line-height: 1.6; }
+.ca-guide__state { color: $ca-muted; font-size: 13px; white-space: nowrap; }
+.ca-guide__chev { transition: transform 0.15s; }
+.ca-guide.is-open .ca-guide__chev { transform: rotate(180deg); }
+.ca-guide__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 24px;
+  padding: 0 16px 14px;
+}
+.ca-guide__part {
+  h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: $ca-muted; }
+  ul { margin: 0; padding-inline-start: 18px; }
+  li { font-size: 14px; line-height: 1.7; color: $ca-ink; }
+}
+@media print {
+  .ca-guide__state, .ca-guide__chev { display: none; }
 }

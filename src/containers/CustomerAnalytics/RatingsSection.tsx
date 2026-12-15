@@ -1,4 +1,5 @@
 import { CampaignButton } from './Campaign';
+import { CallTasksButton } from '../Followups/CallTasksButton';
 import { Versus } from './compare';
 import { cityName, count, date, decimal } from './format';
 import { ExportButton } from './fullList';
@@ -41,6 +42,7 @@ const RatingsSection = () => {
         actions={(
           <>
             <CampaignButton section="ratings" query={query} pick={pickLow} total={low.total} listName="تقييم منخفض" />
+            <CallTasksButton section="ratings" query={query} pick={pickLow} total={low.total} listName="تقييم منخفض" />
             <ExportButton<RatingRow>
               section="ratings" query={query} pick={pickLow} name="عملاء-تقييم-منخفض.csv" disabled={!low.total}
               header={['الاسم', 'كود العميل', 'الهاتف', 'المدينة', 'متوسط التقييم', 'عدد التقييمات', 'الحالة', 'آخر طلب']}

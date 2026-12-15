@@ -7,7 +7,7 @@ import InsightsPanel from './InsightsPanel';
 import { DeliveryData } from './types';
 
 const METHODS: [keyof DeliveryData['byMethod'], string][] = [['air', 'جوي'], ['sea', 'بحري'], ['unknown', 'غير محدد']];
-const MIN_GROUP = 5; // a delivery-time group needs this many customers before the takeaway quotes it
+const MIN_GROUP = 30; // a delivery-time group needs this many customers before the takeaway quotes it (as the analyst, round 4)
 
 const bucketName = (label: string) => `${label} يوم`;
 

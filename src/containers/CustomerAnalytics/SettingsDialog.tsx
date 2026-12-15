@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, TextField,
 } from '@mui/material';
@@ -40,6 +40,7 @@ const SettingsDialog = ({ open, onClose, onSaved }: { open: boolean, onClose: ()
   const [search, setSearch] = useState('');
   const [found, setFound] = useState<Found[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -63,23 +64,36 @@ const SettingsDialog = ({ open, onClose, onSaved }: { open: boolean, onClose: ()
   const add = (c: Found) => { if (!marked.has(c.id)) setCompanies([...companies, { id: c.id, name: c.name, customerId: c.customerId }]); };
   const remove = (id: string) => setCompanies(companies.filter((c) => c.id !== id));
 
-  // The clients list of the admin (GET clients?searchValue=) finds by code, name or phone
-  const find = async () => {
-    const q = search.trim();
-    if (!q) return;
+  // The clients list of the admin (GET clients?searchValue=) finds by code, name or phone. A newer
+  // search wins; a failed one says so (it used to read «لا نتائج», which hid the real cause).
+  const ticket = useRef(0);
+  const find = useCallback(async (text: string) => {
+    const q = text.trim();
+    const id = ++ticket.current;
+    setSearchError('');
+    if (!q) { setFound(null); setSearching(false); return; }
     setSearching(true);
     try {
       const res = await api.get('clients', { searchValue: q, limit: 8, skip: 0 });
+      if (id !== ticket.current) return;
       setFound((res.data?.results || []).map((u: any) => ({
         id: String(u._id), name: `${u.firstName || ''} ${u.lastName || ''}`.trim(), customerId: u.customerId || null,
       })));
-    } catch {
-      // No access to the clients list: a 24-character id can still be added as it is
-      setFound(/^[a-f0-9]{24}$/i.test(q) ? [{ id: q, name: q, customerId: null }] : []);
+    } catch (e: any) {
+      if (id !== ticket.current) return;
+      // No access to the clients list (403, or 401/404 from the old guard): a 24-character id can still be added as it is
+      if ([401, 403, 404].includes(e?.response?.status) && /^[a-f0-9]{24}$/i.test(q)) setFound([{ id: q, name: q, customerId: null }]);
+      else { setFound(null); setSearchError(`تعذّر البحث: ${requestError(e, 'تأكد من الاتصال ثم أعد المحاولة.')}`); }
     } finally {
-      setSearching(false);
+      if (id === ticket.current) setSearching(false);
     }
-  };
+  }, []);
+  // Typing is enough: the search runs after a short pause, as on the clients page
+  useEffect(() => {
+    if (!open) return undefined;
+    const timer = setTimeout(() => find(search), 400);
+    return () => clearTimeout(timer);
+  }, [search, open, find]);
 
   const save = async () => {
     const targets: Targets = {};
@@ -139,10 +153,11 @@ const SettingsDialog = ({ open, onClose, onSaved }: { open: boolean, onClose: ()
             <div className="ca-find">
               <TextField
                 size="small" label="ابحث بكود العميل أو الاسم أو الهاتف" value={search} onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } }} sx={{ flex: '1 1 240px' }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); find(search); } }} sx={{ flex: '1 1 240px' }}
               />
-              <Button variant="outlined" onClick={find} disabled={!search.trim() || searching}>{searching ? 'جارٍ البحث…' : 'بحث'}</Button>
+              <Button variant="outlined" onClick={() => find(search)} disabled={!search.trim() || searching}>{searching ? 'جارٍ البحث…' : 'بحث'}</Button>
             </div>
+            {searchError && <Alert severity="error" sx={{ mb: 1 }}>{searchError}</Alert>}
             {found && (!found.length ? <p className="ca-muted">لا نتائج.</p> : (
               <ul className="ca-pick">
                 {found.map((f) => (

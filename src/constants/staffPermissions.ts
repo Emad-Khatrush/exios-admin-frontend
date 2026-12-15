@@ -7,7 +7,7 @@ export type StaffPermission =
   | 'tracking' | 'delivery' | 'delivery_on_credit' | 'package_fees'
   | 'clients' | 'passports' | 'special_prices' | 'wallets' | 'wallet_transactions' | 'wallet_exchange' | 'debts' | 'returned_payments' | 'expenses'
   | 'inventory' | 'warehouse'
-  | 'marketing' | 'goals' | 'analytics' | 'customer_analytics' | 'ratings' | 'loyalty' | 'loyalty_customer' | 'loyalty_adjust' | 'loyalty_level'
+  | 'marketing' | 'goals' | 'analytics' | 'customer_analytics' | 'followups' | 'followups_manage' | 'ratings' | 'loyalty' | 'loyalty_customer' | 'loyalty_adjust' | 'loyalty_level'
   | 'tasks' | 'reports' | 'activities' | 'settings_prices' | 'settings_content';
 
 // path -> the permissions that open it (any one is enough)
@@ -43,6 +43,9 @@ export const PAGE_PERMISSIONS: Record<string, StaffPermission[]> = {
   '/analytics': ['analytics'],
   '/goals': ['goals'],
   '/customer-analytics': ['customer_analytics'],
+  // Customer follow-up calls (owner 2026-12-15): the caller's page and the manager's
+  '/followups': ['followups', 'followups_manage'],
+  '/followups/manage': ['followups_manage'],
   '/loyalty': ['loyalty'],
   '/loyalty/levels': ['loyalty'],
   '/loyalty/gifts': ['loyalty'],
@@ -73,6 +76,8 @@ export const MENU_PAGES: { path: string, label: string }[] = [
   { path: '/goals', label: 'الأهداف' },
   { path: '/analytics', label: 'الإحصاءات' },
   { path: '/customer-analytics', label: 'تحليل العملاء' },
+  { path: '/followups', label: 'متابعة عملائي' },
+  { path: '/followups/manage', label: 'متابعة العملاء (المدير)' },
   { path: '/ratings', label: 'التقييمات' },
   { path: '/loyalty', label: 'نقاط الولاء' },
   { path: '/mytasks', label: 'المهام' },

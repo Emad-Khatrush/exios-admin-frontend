@@ -1,5 +1,6 @@
 import { MenuItem, TextField } from '@mui/material';
 import { CampaignButton } from './Campaign';
+import { CallTasksButton } from '../Followups/CallTasksButton';
 import { TargetMark } from './compare';
 import { cityName, count, date, days as daysText, decimal, usd, usdWhole } from './format';
 import { ExportButton } from './fullList';
@@ -46,7 +47,7 @@ const ChurnSection = () => {
         <button type="button" className={`ca-tile is-button${kind === 'atRisk' ? ' is-active' : ''}`} onClick={() => setParam({ kind: 'atRisk', page: null })}>
           <span className="ca-tile__label">في خطر التوقف <En>At Risk</En></span>
           <strong className="ca-tile__value"><Num>{count(data.atRisk?.customers)}</Num> <small>عميل</small></strong>
-          <small className="ca-tile__hint">تأخروا أكثر من ضعف عادتهم بين الطلبات (30 يوماً على الأقل) · اشتروا منا بـ <Num>{usdWhole(data.atRisk?.valueCents)}</Num></small>
+          <small className="ca-tile__hint">تأخروا أكثر من ضعف عادتهم بين الزيارات (30 يوماً على الأقل) · اشتروا منا بـ <Num>{usdWhole(data.atRisk?.valueCents)}</Num></small>
           <TargetMark now={data.atRisk?.customers ?? null} target={data.targets?.atRiskCustomers} unit="count" better="down" />
         </button>
       </div>
@@ -67,10 +68,11 @@ const ChurnSection = () => {
               {SORTS.map(([k, t]) => <MenuItem key={k} value={k}>{t}</MenuItem>)}
             </TextField>
             <CampaignButton section="churn" query={query} pick={pickRows} total={data.total} listName={listName} />
+            <CallTasksButton section="churn" query={query} pick={pickRows} total={data.total} listName={listName} />
             <ExportButton<ChurnRow>
               section="churn" query={query} pick={pickRows} disabled={!data.total}
               name={`${kind === 'lost' ? 'عملاء-توقفوا' : 'عملاء-في-خطر'}-${daysValue}-يوم.csv`}
-              header={['الاسم', 'كود العميل', 'الهاتف', 'المدينة', 'عدد الطلبات', 'القيمة ($)', 'أول طلب', 'آخر طلب', 'أيام منذ آخر طلب', 'متوسط الأيام بين الطلبات']}
+              header={['الاسم', 'كود العميل', 'الهاتف', 'المدينة', 'عدد الطلبات', 'القيمة ($)', 'أول طلب', 'آخر طلب', 'أيام منذ آخر طلب', 'متوسط الأيام بين الزيارات']}
               row={(r) => [r.name, r.customerId, r.phone, cityName(r.city), r.orders, (r.valueCents / 100).toFixed(2),
                 date(r.firstOrderAt), date(r.lastOrderAt), r.daysSince, r.avgGapDays == null ? '' : Math.round(r.avgGapDays)]}
             />
@@ -84,7 +86,7 @@ const ChurnSection = () => {
                 <tr>
                   <th>العميل</th><th>الكود</th><th>الهاتف</th><th>المدينة</th>
                   <th className="is-num">الطلبات</th><th className="is-num">القيمة</th><th>آخر طلب</th>
-                  <th className="is-num">منذ</th><th className="is-num">عادته بين الطلبات</th>
+                  <th className="is-num">منذ</th><th className="is-num">عادته بين الزيارات</th>
                 </tr>
               </thead>
               <tbody>
