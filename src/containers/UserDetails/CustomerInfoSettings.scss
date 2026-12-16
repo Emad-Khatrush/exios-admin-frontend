@@ -153,6 +153,90 @@ $ci-ease: cubic-bezier(0.16, 1, 0.3, 1);
     border-color: $ci-line;
     &:hover:not(:disabled) { background: $ci-sunken; border-color: $ci-line-strong; }
   }
+
+  &.is-danger {
+    color: #fff;
+    background: $ci-danger;
+    &:hover:not(:disabled) { background: #981b12; }
+  }
+}
+
+// Account status (AccountStatusCard)
+.as-card.is-canceled { border-color: #f3b8b2; }
+
+.as-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: 2px;
+  border-radius: 999px;
+
+  &.is-on { color: $ci-ok; background: $ci-ok-soft; }
+  &.is-off { color: $ci-danger; background: $ci-danger-soft; }
+}
+
+.as-form { margin-bottom: 8px; }
+
+.as-history {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 10px 12px;
+    background: $ci-sunken;
+    border-left: 3px solid $ci-line-strong;
+    border-radius: 6px;
+
+    &.is-off { border-left-color: $ci-danger; }
+    &.is-on { border-left-color: $ci-ok; }
+  }
+
+  p {
+    margin: 6px 0 0;
+    font-size: 0.86rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.as-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.82rem;
+
+  span { color: $ci-muted; }
+}
+
+// Shown above the customer's tabs while the account is deactivated
+.as-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: $ci-danger;
+  background: $ci-danger-soft;
+  border: 1px solid #f3b8b2;
+  border-radius: 10px;
+
+  button {
+    margin-left: auto;
+    padding: 0;
+    font: inherit;
+    font-size: 0.82rem;
+    color: inherit;
+    text-decoration: underline;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

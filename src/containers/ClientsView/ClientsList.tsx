@@ -1,5 +1,5 @@
 import { Alert, Snackbar } from '@mui/material';
-import { AtSign, CalendarDays, ChevronRight, Copy, Loader2, MapPin, Phone, Search, ShieldAlert, ShieldCheck, ShieldQuestion, UserPlus, Users, X } from 'lucide-react';
+import { AtSign, Ban, CalendarDays, ChevronRight, Copy, Loader2, MapPin, Phone, Search, ShieldAlert, ShieldCheck, ShieldQuestion, UserPlus, Users, X } from 'lucide-react';
 import moment from 'moment';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -20,13 +20,14 @@ type Client = {
   imgUrl?: string
   createdAt: string
   passportVerification?: PassportVerification
+  isCanceled?: boolean
 };
 
 type ClientsResponse = {
   results: Client[]
   meta: {
     total: number
-    counts: { userCounts: number, newThisWeek: number, newThisMonth: number }
+    counts: { userCounts: number, newThisWeek: number, newThisMonth: number, deactivated?: number }
   }
 };
 
@@ -39,6 +40,14 @@ const PASSPORT_BADGES = {
 const initials = (client: Client) =>
   `${(client.firstName || '').charAt(0)}${(client.lastName || '').charAt(0)}`.toUpperCase() || '?';
 
+// Deactivated accounts (Customer > Settings) are listed too, marked, so they can be found and reactivated
+type StatusFilter = 'all' | 'active' | 'deactivated';
+const STATUS_FILTERS: { value: StatusFilter, label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'deactivated', label: 'Deactivated' },
+];
+
 const formatNumber = (value: number) => value.toLocaleString('en-US');
 
 const ClientsList = () => {
@@ -49,6 +58,7 @@ const ClientsList = () => {
   const [counts, setCounts] = useState<ClientsResponse['meta']['counts'] | null>(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState('');
@@ -64,11 +74,11 @@ const ClientsList = () => {
   }, [search]);
 
   const fetchPage = useCallback(async (skip: number) => {
-    const params: Record<string, string | number> = { limit: PAGE_SIZE, skip };
+    const params: Record<string, string | number> = { limit: PAGE_SIZE, skip, status: statusFilter };
     if (debouncedSearch) params.searchValue = debouncedSearch;
     const { data } = await api.get('clients', params);
     return data as ClientsResponse;
-  }, [debouncedSearch]);
+  }, [debouncedSearch, statusFilter]);
 
   useEffect(() => {
     const id = ++requestId.current;
@@ -157,6 +167,13 @@ const ClientsList = () => {
             </button>
           )}
         </div>
+        <div className="cl-status-filter" role="group" aria-label="Account status">
+          {STATUS_FILTERS.map(({ value, label }) => (
+            <button key={value} type="button" aria-pressed={statusFilter === value} className={statusFilter === value ? 'is-active' : ''} onClick={() => setStatusFilter(value)}>
+              {label}{value === 'deactivated' && counts?.deactivated !== undefined ? ` (${formatNumber(counts.deactivated)})` : ''}
+            </button>
+          ))}
+        </div>
         {!isLoading && (
           <span className="cl-toolbar__count">
             {debouncedSearch
@@ -185,7 +202,7 @@ const ClientsList = () => {
         ) : clients.length === 0 && !error ? (
           <div className="cl-empty">
             <Users size={28} strokeWidth={1.6} />
-            <strong>{debouncedSearch ? `No clients match "${debouncedSearch}"` : 'No clients yet'}</strong>
+            <strong>{debouncedSearch ? `No clients match "${debouncedSearch}"` : statusFilter === 'deactivated' ? 'No deactivated accounts' : 'No clients yet'}</strong>
             <p>{debouncedSearch ? 'Check the spelling, or search by customer ID or phone number.' : 'New sign-ups will appear here.'}</p>
           </div>
         ) : (
@@ -195,7 +212,7 @@ const ClientsList = () => {
               const PassportIcon = passport?.icon;
               const joined = moment(client.createdAt);
               return (
-                <li key={client._id} className="cl-card">
+                <li key={client._id} className={`cl-card${client.isCanceled ? ' cl-card--canceled' : ''}`}>
                   <div className="cl-card__head">
                     {client.imgUrl
                       ? <img className="cl-avatar" src={client.imgUrl} alt="" />
@@ -213,6 +230,9 @@ const ClientsList = () => {
                         >
                           {client.customerId} <Copy size={11} />
                         </button>
+                        {client.isCanceled && (
+                          <span className="cl-deactivated"><Ban size={12} /> Deactivated</span>
+                        )}
                         {passport && PassportIcon && (
                           <span className={`cl-passport cl-passport--${client.passportVerification!.status}`}>
                             <PassportIcon size={12} /> {passport.label}

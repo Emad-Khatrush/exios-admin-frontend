@@ -392,6 +392,47 @@ $cl-ease: cubic-bezier(0.16, 1, 0.3, 1);
   &--rejected { background: $cl-danger-soft; color: $cl-danger; }
 }
 
+// Deactivated account (Customer > Settings > Account status)
+.cl-deactivated {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: $cl-danger-soft;
+  color: $cl-danger;
+}
+
+.cl-card--canceled { border-color: #f3b8b2; }
+
+.cl-status-filter {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: $cl-canvas;
+  border: 1px solid $cl-line;
+  border-radius: 9px;
+
+  button {
+    padding: 5px 12px;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: $cl-muted;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+
+    &:hover { color: $cl-ink; }
+    &.is-active { color: $cl-ink; background: $cl-surface; box-shadow: 0 1px 2px rgba(24, 33, 43, 0.08); }
+    &:focus-visible { outline: 2px solid $cl-accent; outline-offset: 1px; }
+  }
+}
+
 .cl-details {
   display: grid;
   gap: 7px;

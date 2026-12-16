@@ -15,6 +15,8 @@ import UserInvoices from './UserInvoices';
 import SpecialPricesTab from './SpecialPricesTab';
 import PassportVerificationTab from './PassportVerificationTab';
 import { CustomerCodeCard, CustomerInfoCard } from './CustomerInfoSettings';
+import { AccountStatusCard } from './AccountStatusCard';
+import { Ban } from 'lucide-react';
 import { CustomerAccounting } from '../Accounting/AccountingPanels';
 import CustomerWallet, { CustomerPoints } from './CustomerWallet';
 import LoyaltyTab from './LoyaltyTab';
@@ -180,6 +182,15 @@ const UserDetails = (props: Props) => {
 
   return (
     <div className="m-2 row">
+      {user.isCanceled && (
+        <div className="mb-2">
+          <div className="as-banner" role="status">
+            <Ban size={16} strokeWidth={2.2} aria-hidden="true" />
+            This account is deactivated: the customer cannot sign in.
+            {activeTap !== 'settings' && <button type="button" onClick={() => setActiveTap('settings')}>See the reason</button>}
+          </div>
+        </div>
+      )}
       {/* On the profile tab the wallet box shows the points, so the chip is only for the other tabs */}
       {level && tiers.length > 0 && (
         <div className="mb-2 lp" dir="rtl">
@@ -269,6 +280,7 @@ const UserDetails = (props: Props) => {
               user={user}
               onSaved={(updated) => setUser({ ...user, customerId: updated?.customerId ?? user.customerId })}
             />
+            <AccountStatusCard userId={user._id} onChanged={(isCanceled) => setUser({ ...user, isCanceled })} />
           </div>
 
           {/* The client app on the customer's phone: installed or not, notifications on or not */}
