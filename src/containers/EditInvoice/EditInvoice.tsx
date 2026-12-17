@@ -52,7 +52,8 @@ type Props = {
   // May give back part of the invoice's payments to the wallet (payments permission)
   canReturn?: boolean
   // The order's accounting tabs, from the accounting permissions set in Settings > Permissions
-  // (any accounting permission / purchases / treasury), not from the old accountant role alone
+  // (any accounting permission or package_compensation / purchases / treasury), not from the old
+  // accountant role alone
   accountingTabs?: { accounting: boolean, costs: boolean, refund: boolean }
 }
 
@@ -788,7 +789,8 @@ const WithPointsAccess = (props: any) => {
   const staff = useStaffAccess();
   const accounting = useAccountingAccess();
   const accountingTabs = {
-    accounting: accounting.permissions.length > 0,
+    // Lost/damaged and abandoned packages are handled in this tab too (staff permission, 2026-12-17)
+    accounting: accounting.permissions.length > 0 || staff.can('package_compensation'),
     costs: accounting.can('purchases'),
     refund: accounting.can('treasury'),
   };

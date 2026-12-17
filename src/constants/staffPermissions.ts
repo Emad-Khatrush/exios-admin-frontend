@@ -4,7 +4,7 @@
 // the pages their role gave them (App.tsx, components/Sidebar/routes.tsx).
 export type StaffPermission =
   | 'invoices_create' | 'shipment_import' | 'invoices_edit' | 'invoices_payments' | 'invoices_cancel' | 'invoices_list'
-  | 'tracking' | 'delivery' | 'delivery_on_credit' | 'package_fees'
+  | 'tracking' | 'delivery' | 'delivery_on_credit' | 'package_fees' | 'package_compensation'
   | 'clients' | 'passports' | 'special_prices' | 'wallets' | 'wallet_transactions' | 'wallet_exchange' | 'debts' | 'returned_payments' | 'expenses'
   | 'inventory' | 'warehouse'
   | 'marketing' | 'goals' | 'analytics' | 'customer_analytics' | 'followups' | 'followups_manage' | 'ratings' | 'loyalty' | 'loyalty_customer' | 'loyalty_adjust' | 'loyalty_level'
@@ -17,7 +17,8 @@ export const PAGE_PERMISSIONS: Record<string, StaffPermission[]> = {
   '/invoices': ['invoices_list'],
   '/dailyReport': ['invoices_list'],
   '/invoice/add': ['invoices_create'],
-  '/invoice/:id/edit': ['invoices_edit', 'invoices_payments', 'invoices_cancel', 'delivery'],
+  // package_compensation: the order's «المحاسبة» tab, where lost/damaged and abandoned packages are handled
+  '/invoice/:id/edit': ['invoices_edit', 'invoices_payments', 'invoices_cancel', 'delivery', 'package_compensation'],
   '/unsureOrder/add': ['invoices_create'],
   '/shipment-import': ['shipment_import'],
   '/shipment-import/log': ['shipment_import'],
