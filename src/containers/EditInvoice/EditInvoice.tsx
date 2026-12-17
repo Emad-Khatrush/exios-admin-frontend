@@ -21,6 +21,7 @@ import FileViewer from '../../components/FileViewer/FileViewer';
 import { OrderAccounting, OrderCosts, OrderRefunds } from '../Accounting/AccountingPanels';
 import FreeShippingReview from '../Accounting/FreeShippingReview';
 import { sys } from '../Accounting/accountingApi';
+import { useAccountingAccess } from '../Accounting/useAccountingAccess';
 import OrderSidebar from './OrderSidebar';
 import OrderPayments from './OrderPayments';
 import { Redemption } from './PointsRedemptions';
@@ -50,6 +51,9 @@ type Props = {
   canPoints?: boolean
   // May give back part of the invoice's payments to the wallet (payments permission)
   canReturn?: boolean
+  // The order's accounting tabs, from the accounting permissions set in Settings > Permissions
+  // (any accounting permission / purchases / treasury), not from the old accountant role alone
+  accountingTabs?: { accounting: boolean, costs: boolean, refund: boolean }
 }
 
 type State = {
@@ -570,7 +574,7 @@ export class EditInvoice extends Component<Props, State> {
 
   renderPage() {
     const { order, loadError, tab, isBusy, toast, changedFields, payments, wallet, walletPayment } = this.state;
-    const { account, isEmployee } = this.props;
+    const { account, isEmployee, accountingTabs } = this.props;
 
     if (loadError) return <div className="order-page"><Alert severity="error">{loadError}</Alert></div>;
     if (!order) {
@@ -600,9 +604,9 @@ export class EditInvoice extends Component<Props, State> {
           <Tabs value={tab} onChange={(_, value) => this.setState({ tab: value })} variant="scrollable" scrollButtons="auto">
             <Tab value="details" label="Order details" />
             <Tab value="payments" label={`Payments (${payments.length})`} />
-            {(isAdmin || account?.roles.isAccountant) && <Tab value="accounting" label="المحاسبة" />}
-            {(isAdmin || account?.roles.isAccountant) && order.isPayment && <Tab value="refund" label="الريفاند / الاستردادات" />}
-            {(isAdmin || account?.roles.isAccountant) && <Tab value="costs" label="إضافة التكاليف" />}
+            {(isAdmin || account?.roles.isAccountant || accountingTabs?.accounting) && <Tab value="accounting" label="المحاسبة" />}
+            {(isAdmin || account?.roles.isAccountant || accountingTabs?.refund) && order.isPayment && <Tab value="refund" label="الريفاند / الاستردادات" />}
+            {(isAdmin || account?.roles.isAccountant || accountingTabs?.costs) && <Tab value="costs" label="إضافة التكاليف" />}
           </Tabs>
         </div>
 
@@ -782,8 +786,14 @@ const mapStateToProps = (state: any) => ({
 
 const WithPointsAccess = (props: any) => {
   const staff = useStaffAccess();
+  const accounting = useAccountingAccess();
+  const accountingTabs = {
+    accounting: accounting.permissions.length > 0,
+    costs: accounting.can('purchases'),
+    refund: accounting.can('treasury'),
+  };
   return <EditInvoice {...props} canPoints={!!props.account?.roles?.isAdmin || staff.can('loyalty', 'invoices_payments')}
-    canReturn={!!props.account?.roles?.isAdmin || staff.can('invoices_payments')} />;
+    canReturn={!!props.account?.roles?.isAdmin || staff.can('invoices_payments')} accountingTabs={accountingTabs} />;
 };
 
 export default connect(mapStateToProps)(withRouter(WithPointsAccess));
