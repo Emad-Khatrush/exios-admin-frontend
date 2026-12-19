@@ -136,14 +136,89 @@ $fu-bad-soft: #fef3f2;
   ul { margin: 6px 0 0; padding-inline-start: 18px; line-height: 1.7; }
 }
 
+// The card's buttons (owner 2026-12-19): one height, one radius and one type size; logging the call is
+// the main action, postponing sits apart at the row's end
 .fu-card__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid $fu-line;
 }
-.fu-postpone { display: inline-flex; align-items: center; gap: 6px; }
+.fu-act.MuiButton-root {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+  .MuiButton-startIcon { margin-inline: 0 6px; }
+}
+.fu-act--call.MuiButton-root { border-color: $fu-line; color: $fu-ink; &:hover { border-color: $fu-accent; background: $fu-accent-soft; } }
+.fu-act__phone { margin-inline-start: 6px; font-weight: 700; color: $fu-accent; letter-spacing: 0.02em; }
+.fu-act--wa.MuiButton-root { border-color: rgba($fu-good, 0.35); color: $fu-good; &:hover { border-color: $fu-good; background: $fu-good-soft; } }
+.fu-act--log.MuiButton-root { background: $fu-accent; color: #fff; &:hover { background: #1a44c0; } }
+.fu-act--later.MuiButton-root { margin-inline-start: auto; border-color: $fu-line; color: $fu-muted; &:hover { border-color: $fu-muted; background: #f6f7f9; } }
+.fu-act--quiet.MuiButton-root { color: $fu-muted; }
+.fu-postpone {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  .MuiInputBase-root { height: 38px; }
+}
+
+// The filter above the tasks: all, the late ones, the rest
+.fu-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 4px;
+  border: 1px solid $fu-line;
+  border-radius: 10px;
+  background: #f6f7f9;
+}
+.fu-filter__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: $fu-muted;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover { color: $fu-ink; }
+  &:focus-visible { outline: 2px solid $fu-accent; outline-offset: 1px; }
+  &.is-on { background: $fu-surface; color: $fu-ink; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08); }
+  &--overdue.is-on { color: $fu-bad; }
+}
+.fu-filter__count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: $fu-line;
+  font-size: 0.78rem;
+  text-align: center;
+  .fu-filter__btn--overdue & { background: $fu-bad-soft; color: $fu-bad; }
+}
+
+@media (max-width: 600px) {
+  .fu-card__actions .fu-act.MuiButton-root { flex: 1 1 calc(50% - 4px); }
+  .fu-act--later.MuiButton-root, .fu-postpone { margin-inline-start: 0; }
+  .fu-filter { display: flex; }
+  .fu-filter__btn { flex: 1; justify-content: center; }
+}
 
 .fu-dialog {
   display: flex;
@@ -187,3 +262,88 @@ $fu-bad-soft: #fef3f2;
   border-radius: 8px;
   legend { padding: 0 4px; font-size: 0.85rem; color: #5b6673; }
 }
+
+// The customer's profile on each card (owner 2026-12-19): read before the guide, quiet next to it
+.fu-prof {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid $fu-line;
+  border-radius: 10px;
+  background: #fafbfc;
+}
+.fu-prof__title { margin-bottom: 8px !important; font-size: 0.8rem; font-weight: 700; color: $fu-muted; }
+.fu-prof__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px 16px;
+}
+.fu-prof__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  strong { display: inline-flex; align-items: center; gap: 4px; font-size: 0.98rem; color: $fu-ink; }
+  small { font-size: 0.75rem; color: $fu-muted; }
+}
+.fu-prof__label { font-size: 0.75rem; color: $fu-muted; }
+.fu-prof__ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.fu-prof__way {
+  padding: 10px 12px;
+  border: 1px solid $fu-line;
+  border-radius: 8px;
+  background: $fu-surface;
+  &.is-main { border-color: rgba($fu-accent, 0.5); box-shadow: inset 3px 0 0 $fu-accent; }
+  &.is-empty { background: transparent; }
+  dl { margin: 6px 0 0; display: grid; gap: 3px; }
+  dl div { display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; }
+  dt { color: $fu-muted; }
+  dd { margin: 0; font-weight: 600; color: $fu-ink; }
+}
+.fu-prof__way-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: $fu-ink;
+  svg { color: $fu-accent; }
+  em { margin-inline-start: auto; padding: 1px 8px; border-radius: 999px; background: $fu-accent-soft; color: $fu-accent; font-size: 0.72rem; font-style: normal; }
+}
+.fu-prof__none { margin: 6px 0 0 !important; font-size: 0.82rem; color: $fu-muted; }
+.fu-prof__last {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0 !important;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: $fu-ink;
+  svg { flex-shrink: 0; margin-top: 3px; color: $fu-muted; }
+}
+.fu-prof__alert {
+  margin: 8px 0 0 !important;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: $fu-warn-soft;
+  color: $fu-warn;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+.fu-prof__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0 !important;
+  span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: $fu-line; font-size: 0.78rem; color: $fu-ink; }
+}
+.fu-prof__recent {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  summary { cursor: pointer; color: $fu-accent; font-weight: 600; }
+  .ca-table-wrap { margin-top: 6px; }
+}
+.fu-tries { margin: 8px 0 0 !important; font-size: 0.83rem; color: $fu-bad; font-weight: 600; }

@@ -1,3 +1,4 @@
+import { MdOutlineBadge, MdOutlineFingerprint } from 'react-icons/md';
 import { MdLineStyle, MdOutlineAccountBalanceWallet, MdOutlineInventory, MdOutlineStarRate, MdOutlineInsights, MdOutlineQueryStats, MdOutlinePhoneInTalk, MdOutlineSupportAgent } from 'react-icons/md';
 import { FaFileInvoice, FaArchive, FaTasks, FaWarehouse, FaUsers, FaFileInvoiceDollar, FaTrashAlt, FaPercentage, FaBullhorn, FaBalanceScale, FaBullseye, FaStar, FaFileImport } from 'react-icons/fa';
 import { FiSettings } from 'react-icons/fi';
@@ -130,6 +131,19 @@ const adminRoutes = [
       path: '/followups/manage',
       icon: <MdOutlineSupportAgent className="sidebar-icon" />,
      },
+     {
+      mainTitle: 'HR'
+     },
+     {
+      title: 'My Attendance',
+      path: '/attendance',
+      icon: <MdOutlineFingerprint className="sidebar-icon" />,
+     },
+     {
+      title: 'HR',
+      path: '/hr',
+      icon: <MdOutlineBadge className="sidebar-icon" />,
+     },
    {
       title: 'Special Prices',
       path: '/special-prices',
@@ -163,6 +177,11 @@ const adminRoutes = [
         title: 'Home',
         path: '/',
         icon: <MdLineStyle className="sidebar-icon" />,
+    },
+    {
+        title: 'My Attendance',
+        path: '/attendance',
+        icon: <MdOutlineFingerprint className="sidebar-icon" />,
     },
     {
       mainTitle: 'Management'
@@ -248,6 +267,9 @@ const staffRoutes = (permissions: string[]) => {
     { title: 'Customer Analytics', path: '/customer-analytics', icon: <MdOutlineQueryStats className="sidebar-icon" /> },
     { title: 'My Follow-ups', path: '/followups', icon: <MdOutlinePhoneInTalk className="sidebar-icon" /> },
     { title: 'Customer Follow-ups', path: '/followups/manage', icon: <MdOutlineSupportAgent className="sidebar-icon" /> },
+    { mainTitle: 'HR' },
+    { title: 'My Attendance', path: '/attendance', icon: <MdOutlineFingerprint className="sidebar-icon" /> },
+    { title: 'HR', path: '/hr', icon: <MdOutlineBadge className="sidebar-icon" /> },
     { title: 'Special Prices', path: '/special-prices', icon: <FaPercentage className="sidebar-icon" /> },
     { title: 'Reviews', path: '/ratings', icon: <MdOutlineStarRate className="sidebar-icon" /> },
     { mainTitle: 'Settings' },

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Button, TextField } from '@mui/material';
-import { MessageCircle, Phone } from 'lucide-react';
+import { ClipboardCheck, Clock, MessageCircle, Phone } from 'lucide-react';
 import moment from 'moment';
 import api from '../../api';
 import { requestError } from '../Loyalty/PaymentPoints';
 import { cityName } from '../CustomerAnalytics/format';
 import { Num, REASON_TEXT, whatsappLink } from './shared';
 import { Task } from './types';
+import CustomerProfile from './CustomerProfile';
 
 const date = (value?: string | null) => (value ? moment(value).format('DD/MM/YYYY') : '—');
 const DUE_TEXT = { overdue: 'متأخرة', now: 'للقيام بها', later: 'مؤجلة' };
@@ -45,7 +46,9 @@ const TaskCard = ({ task, onLog, onChanged }: { task: Task, onLog: () => void, o
         </div>
       </header>
 
-      {info && (
+      {task.profile && <CustomerProfile profile={task.profile} city={info?.city} />}
+      {task.profile && tries > 0 && <p className="fu-tries">محاولات بلا رد على هذه المهمة: <Num>{tries}</Num></p>}
+      {!task.profile && info && (
         <dl className="fu-facts">
           <div><dt>طلباته</dt><dd><Num>{info.orders}</Num></dd></div>
           <div><dt>آخر طلب</dt><dd><Num>{date(info.lastOrderAt)}</Num></dd></div>
@@ -87,16 +90,20 @@ const TaskCard = ({ task, onLog, onChanged }: { task: Task, onLog: () => void, o
       )}
 
       <footer className="fu-card__actions">
-        {task.phone && <Button component="a" href={`tel:${task.phone}`} variant="outlined" size="small" startIcon={<Phone size={16} />}>اتصل <bdi dir="ltr">{task.phone}</bdi></Button>}
-        {wa && <Button component="a" href={wa} target="_blank" rel="noreferrer" variant="outlined" size="small" startIcon={<MessageCircle size={16} />}>واتساب</Button>}
-        <Button variant="contained" size="small" onClick={onLog}>سجّل الاتصال</Button>
+        {task.phone && (
+          <Button component="a" href={`tel:${task.phone}`} variant="outlined" className="fu-act fu-act--call" startIcon={<Phone size={16} />}>
+            اتصل <bdi dir="ltr" className="fu-act__phone">{task.phone}</bdi>
+          </Button>
+        )}
+        {wa && <Button component="a" href={wa} target="_blank" rel="noreferrer" variant="outlined" className="fu-act fu-act--wa" startIcon={<MessageCircle size={16} />}>واتساب</Button>}
+        <Button variant="contained" disableElevation className="fu-act fu-act--log" startIcon={<ClipboardCheck size={16} />} onClick={onLog}>سجّل الاتصال</Button>
         {postponing ? (
           <span className="fu-postpone">
             <TextField type="date" size="small" label="إلى يوم" value={to} onChange={(e) => setTo(e.target.value)} InputLabelProps={{ shrink: true }} />
-            <Button size="small" onClick={postpone}>أجّل</Button>
-            <Button size="small" onClick={() => setPostponing(false)}>إلغاء</Button>
+            <Button variant="contained" disableElevation className="fu-act" onClick={postpone}>أجّل</Button>
+            <Button className="fu-act fu-act--quiet" onClick={() => setPostponing(false)}>إلغاء</Button>
           </span>
-        ) : <Button size="small" onClick={() => setPostponing(true)}>أجّل</Button>}
+        ) : <Button variant="outlined" className="fu-act fu-act--later" startIcon={<Clock size={16} />} onClick={() => setPostponing(true)}>أجّل</Button>}
       </footer>
       {error && <p className="fu-error">{error}</p>}
     </article>

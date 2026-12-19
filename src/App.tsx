@@ -98,6 +98,9 @@ const Goals = React.lazy(() => import('./containers/Goals/Goals'));
 const CustomerAnalytics = React.lazy(() => import('./containers/CustomerAnalytics/CustomerAnalytics'));
 const MyFollowups = React.lazy(() => import('./containers/Followups/MyFollowups'));
 const FollowupsManager = React.lazy(() => import('./containers/Followups/FollowupsManager'));
+// HR (owner 2026-12-19)
+const MyAttendance = React.lazy(() => import('./containers/HR/MyAttendance'));
+const HrAdmin = React.lazy(() => import('./containers/HR/HrAdmin'));
 const ShipmentImport = React.lazy(() => import('./containers/ShipmentImport/ShipmentImport'));
 const AddInvoice = React.lazy(() => import('./containers/AddInvoice/AddInvoice'));
 const UnsureOrder = React.lazy(() => import('./containers/UnsureOrder/UnsureOrder'));
@@ -196,6 +199,7 @@ const getRoutesByRole = (roles: any) => {
       <Route path='/invoice/add' element={<AddInvoice />} />
       <Route path='/invoice/:id/edit' element={<EditInvoice />} />
       <Route path='/expenses' element={<OfficeExpenses />} />
+      <Route path='/attendance' element={<MyAttendance />} />
       <Route path='/mytasks' element={<MyTasks />} />
       <Route path='/task/add' element={<CreateTask />} />
       <Route path='/task/:id/edit' element={<EditTask />} />
@@ -263,6 +267,8 @@ const getRoutesByRole = (roles: any) => {
       <Route path='/customer-analytics' element={<CustomerAnalytics />} />
       <Route path='/followups' element={<MyFollowups />} />
       <Route path='/followups/manage' element={<FollowupsManager />} />
+      <Route path='/attendance' element={<MyAttendance />} />
+      <Route path='/hr' element={<HrAdmin />} />
       <Route path='/shipment-import' element={<ShipmentImport />} />
       <Route path='/shipment-import/log' element={<ShipmentImport log />} />
       <Route path='/shipment-import/:id' element={<ShipmentImport />} />
@@ -278,6 +284,7 @@ const getRoutesByRole = (roles: any) => {
   } else if (roles?.isAccountant) {
     return <>
       <Route path='/' element={<Navigate to='/accounting' replace />} />
+      <Route path='/attendance' element={<MyAttendance />} />
       {accountingRoutes}
     </>
   }
@@ -314,6 +321,8 @@ const STAFF_PAGES: [string, JSX.Element][] = [
   ['/customer-analytics', <CustomerAnalytics />],
   ['/followups', <MyFollowups />],
   ['/followups/manage', <FollowupsManager />],
+  ['/attendance', <MyAttendance />],
+  ['/hr', <HrAdmin />],
   ['/shipment-import', <ShipmentImport />],
   ['/shipment-import/log', <ShipmentImport log />],
   ['/shipment-import/:id', <ShipmentImport />],

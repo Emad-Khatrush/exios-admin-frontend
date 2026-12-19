@@ -4,6 +4,31 @@ export type Outcome = { key: string, label: string, closes: boolean }
 
 export type Call = { at: string, outcome: string, outcomeLabel?: string, complaint?: string, note?: string }
 
+// The customer's profile on a call card (owner 2026-12-19, API followups/profile.js)
+export type ProfileOrder = {
+  at: string, kind: 'purchase' | 'shipment', method: 'air' | 'sea' | null,
+  packages: number, kg: number, cbm: number, handed: number, deliveredAt: string | null, valueCents: number,
+}
+export type Profile = {
+  since: string | null,
+  firstOrderAt: string | null,
+  orders: number,
+  visits: number,
+  habitDays: number | null,
+  daysSinceLast: number | null,
+  main: 'air' | 'sea' | 'both' | null,
+  air: { orders: number, kg: number, avgKg: number | null, lastAt: string | null },
+  sea: { orders: number, cbm: number, lastAt: string | null },
+  purchase: { orders: number, totalCents: number, lastAt: string | null },
+  last: ProfileOrder | null,
+  open: { packages: number, libya: number, abroad: number, waiting: number, since: string | null },
+  spent: { totalCents: number, last12Cents: number },
+  trend: { last90: number, prev90: number },
+  points: number,
+  rating: { count: number, avg: number | null } | null,
+  recent: ProfileOrder[],
+}
+
 export type Task = {
   _id: string,
   customer: string,
@@ -30,6 +55,7 @@ export type Task = {
   bucket?: 'overdue' | 'now' | 'later',
   returned?: boolean,
   customerInfo?: { orders: number, lastOrderAt: string | null, city: string | null } | null,
+  profile?: Profile | null,
   history?: { at: string, outcome: string, outcomeLabel: string, note: string, by: string }[],
 }
 

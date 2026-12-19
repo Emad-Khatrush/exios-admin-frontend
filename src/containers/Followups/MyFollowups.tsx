@@ -15,6 +15,10 @@ import { Num, REASON_TEXT, StatusBadge } from './shared';
 import { Mine, Task } from './types';
 
 const GROUPS: [Task['bucket'], string][] = [['overdue', 'متأخرة'], ['now', 'عليك الآن'], ['later', 'مؤجلة']];
+// The filter above the tasks (owner 2026-12-19): the late ones, the rest, or all
+type Show = 'all' | 'overdue' | 'rest';
+const SHOWS: [Show, string][] = [['all', 'الكل'], ['overdue', 'المتأخرة'], ['rest', 'غير المتأخرة']];
+const shown = (show: Show) => (t: Task) => show === 'all' || (show === 'overdue' ? t.bucket === 'overdue' : t.bucket !== 'overdue');
 
 // «متابعة عملائي»: the employee's calls, what to say on each, and how their calls are doing
 const MyFollowups = () => {
@@ -22,6 +26,7 @@ const MyFollowups = () => {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'tasks' | 'history'>('tasks');
   const [logging, setLogging] = useState<Task | null>(null);
+  const [show, setShow] = useState<Show>('all');
 
   const load = useCallback(() => {
     setError('');
@@ -73,9 +78,22 @@ const MyFollowups = () => {
 
       {error && <Alert severity="error" sx={{ my: 1 }}>{error}</Alert>}
 
+      {tab === 'tasks' && !!data.tasks.length && (
+        <div className="fu-filter" role="group" aria-label="عرض المهام">
+          {SHOWS.map(([key, label]) => (
+            <button
+              key={key} type="button" aria-pressed={show === key} onClick={() => setShow(key)}
+              className={`fu-filter__btn fu-filter__btn--${key}${show === key ? ' is-on' : ''}`}
+            >
+              {label} <span className="fu-filter__count"><Num>{data.tasks.filter(shown(key)).length}</Num></span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {tab === 'tasks' && (
         data.tasks.length ? GROUPS.map(([bucket, title]) => {
-          const rows = data.tasks.filter((t) => t.bucket === bucket);
+          const rows = data.tasks.filter((t) => t.bucket === bucket && shown(show)(t));
           if (!rows.length) return null;
           return (
             <section key={bucket} className="fu-group">
@@ -84,6 +102,9 @@ const MyFollowups = () => {
             </section>
           );
         }) : <p className="ca-empty">لا توجد مهام اتصال الآن. تصلك مهام جديدة كل صباح.</p>
+      )}
+      {tab === 'tasks' && !!data.tasks.length && !data.tasks.some(shown(show)) && (
+        <p className="ca-empty">{show === 'overdue' ? 'لا توجد مهام متأخرة. أحسنت.' : 'كل مهامك الحالية متأخرة.'}</p>
       )}
 
       {tab === 'history' && (

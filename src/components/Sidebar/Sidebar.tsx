@@ -6,10 +6,20 @@ import { CLOSE_SIDEBAR } from '../../constants/actions';
 import { useStaffAccess } from '../../utils/useStaffAccess';
 import AccountingGate from '../../containers/Accounting/AccountingGate';
 import ReviewsBadge from './ReviewsBadge';
+import HrReviewBadge from '../../containers/HR/HrReviewBadge';
+import { useAttendanceOn } from '../../containers/HR/useAttendance';
+
 import getRoutes from './routes';
 import { filterGroups, groupRoutes, isExact, NavGroup, NavRoute } from './navModel';
 import { readPref, useCompact, writePref } from './useCompact';
 import './Sidebar.scss';
+
+// A menu without one link, and without a heading left with nothing under it
+export const withoutPath = (routes: NavRoute[] | undefined, path: string) => {
+  if (!routes) return routes;
+  const kept = routes.filter((r) => r.path !== path);
+  return kept.filter((r, i) => !r.mainTitle || (kept[i + 1] && !kept[i + 1].mainTitle));
+};
 
 export const LOGO_URL = 'https://storage.googleapis.com/exios-bucket/8424e4c2a34ab9e29b3b.png';
 const CLOSED_KEY = 'exios.nav.closedGroups';
@@ -55,6 +65,7 @@ const Group = ({ group, routes, folded, onFold, searching, rail, onPick }: {
                 <span className="sb-icon" aria-hidden>{item.icon}</span>
                 <span className="sb-label">{item.title}</span>
                 {item.path === '/ratings' && <ReviewsBadge />}
+                {item.path === '/hr' && <HrReviewBadge />}
               </NavLink>
             </li>
           ))}
@@ -157,9 +168,14 @@ export const SidebarView = ({ routes, compact, open, onClose }: ViewProps) => {
 export const useMenuRoutes = (): NavRoute[] | undefined => {
   const account = useSelector((state: any) => state.session.account);
   const { configured, full, permissions } = useStaffAccess();
+  // «حضوري» only once the owner turned attendance on (owner 2026-12-19)
+  const attendanceOn = useAttendanceOn();
   return useMemo(
-    () => getRoutes(account?.roles, { configured, full, permissions }),
-    [account?.roles, configured, full, permissions],
+    () => {
+      const all = getRoutes(account?.roles, { configured, full, permissions });
+      return attendanceOn === false ? withoutPath(all, '/attendance') : all;
+    },
+    [account?.roles, configured, full, permissions, attendanceOn],
   );
 };
 

@@ -8,7 +8,7 @@ export type StaffPermission =
   | 'clients' | 'passports' | 'special_prices' | 'wallets' | 'wallet_transactions' | 'wallet_exchange' | 'debts' | 'returned_payments' | 'expenses'
   | 'inventory' | 'warehouse'
   | 'marketing' | 'goals' | 'analytics' | 'customer_analytics' | 'followups' | 'followups_manage' | 'ratings' | 'loyalty' | 'loyalty_customer' | 'loyalty_adjust' | 'loyalty_level'
-  | 'tasks' | 'reports' | 'activities' | 'settings_prices' | 'settings_content';
+  | 'tasks' | 'reports' | 'activities' | 'settings_prices' | 'settings_content' | 'hr_view' | 'hr_manage';
 
 // path -> the permissions that open it (any one is enough)
 export const PAGE_PERMISSIONS: Record<string, StaffPermission[]> = {
@@ -25,6 +25,8 @@ export const PAGE_PERMISSIONS: Record<string, StaffPermission[]> = {
   '/shipment-import/:id': ['shipment_import'],
   '/expenses': ['expenses'],
   '/mytasks': ['tasks'],
+  // HR (owner 2026-12-19); «حضوري» (/attendance) is every staff member's, no key
+  '/hr': ['hr_view', 'hr_manage'],
   '/task/add': ['tasks'],
   '/task/:id/edit': ['tasks'],
   '/balances': ['debts'],
@@ -84,9 +86,13 @@ export const MENU_PAGES: { path: string, label: string }[] = [
   { path: '/mytasks', label: 'المهام' },
   { path: '/reports', label: 'التقارير' },
   { path: '/activities', label: 'سجل النشاطات' },
+  { path: '/hr', label: 'الموارد البشرية' },
   { path: '/settings/customer-prices', label: 'الأسعار' },
   { path: '/settings/announcements', label: 'الإعلانات والمنشورات' },
 ];
 
+// Pages every staff member has, whatever their permissions
+export const OPEN_PAGES = ['/attendance'];
+
 export const canOpen = (path: string, permissions: string[]) =>
-  (PAGE_PERMISSIONS[path] || []).some((key) => permissions.includes(key));
+  OPEN_PAGES.includes(path) || (PAGE_PERMISSIONS[path] || []).some((key) => permissions.includes(key));

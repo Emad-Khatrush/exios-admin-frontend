@@ -8,6 +8,7 @@ import { useDispatch } from 'react-redux';
 import { Session } from '../models';
 import { Suspense, useEffect } from 'react';
 import { OPEN_SIDEBAR } from '../constants/actions';
+import AttendanceWidget from '../containers/HR/AttendanceWidget';
 
 // SCSS is processed by the bundler at runtime.
 // @ts-ignore
@@ -56,6 +57,8 @@ const PrivateRoute = (props: Props) => {
           </div>
         </Suspense>
       </div>
+      {/* HR (owner 2026-12-19): the attendance panel stays on the right of every page until they check in */}
+      <AttendanceWidget />
       {!inAccounting && compact && <BottomBar routes={routes} onMenu={() => dispatch({ type: OPEN_SIDEBAR })} />}
     </div>
   ) 
